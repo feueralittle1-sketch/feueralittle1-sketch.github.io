@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="920" viewBox="0 0 1440 920" role="img" aria-labelledby="title desc">
+  <title id="title">AWS Resilience Hub 韌性治理與驗證閉環</title>
+  <desc id="desc">從系統、使用者旅程與服務建模開始，經依賴探索、韌性政策與失效模式評估，形成改善工作，再以受控 AWS Fault Injection Service 測試、CloudWatch 與 CloudTrail 證據驗證，最後持續複評。</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#071525"/><stop offset="1" stop-color="#10284a"/></linearGradient>
+    <linearGradient id="orange" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ff9900"/><stop offset="1" stop-color="#ffbd70"/></linearGradient>
+    <linearGradient id="cyan" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#38bdf8"/><stop offset="1" stop-color="#67e8f9"/></linearGradient>
+    <filter id="shadow"><feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#000" flood-opacity=".32"/></filter>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0l10 5-10 5z" fill="#78dff5"/></marker>
+    <style>.t{font-family:Inter,'Noto Sans TC',sans-serif;fill:#f8fbff}.m{font-family:Inter,'Noto Sans TC',sans-serif;fill:#b9cae3}.box{fill:#102440;stroke:#2d5279;stroke-width:2}.step{font-size:18px;font-weight:800;letter-spacing:.08em}.h{font-size:30px;font-weight:800}.p{font-size:18px}.small{font-size:16px}.line{fill:none;stroke:#78dff5;stroke-width:4;marker-end:url(#arrow)}</style>
+  </defs>
+  <rect width="1440" height="920" rx="32" fill="url(#bg)"/>
+  <circle cx="1320" cy="80" r="210" fill="#ff9900" opacity=".07"/><circle cx="110" cy="850" r="260" fill="#38bdf8" opacity=".06"/>
+  <text x="720" y="66" text-anchor="middle" class="t h">AWS Resilience Hub：評估不是終點，證據才是閉環</text>
+  <text x="720" y="100" text-anchor="middle" class="m p">示意流程｜模型與政策 → 失效模式 → 改善 → 受控測試 → 持續複評</text>
+
+  <g filter="url(#shadow)"><rect x="70" y="150" width="370" height="240" rx="28" class="box"/><rect x="70" y="150" width="370" height="54" rx="28" fill="url(#orange)"/><text x="94" y="185" class="t step" fill="#071525">01 建立業務與技術模型</text><text x="100" y="244" class="t h">System</text><text x="100" y="278" class="m p">關鍵產品或應用邊界</text><text x="100" y="324" class="t h">User journey</text><text x="100" y="358" class="m p">使用者完成成果的端到端路徑</text></g>
+  <g filter="url(#shadow)"><rect x="535" y="150" width="370" height="240" rx="28" class="box"/><rect x="535" y="150" width="370" height="54" rx="28" fill="#17436b"/><text x="559" y="185" class="t step">02 匯入資源與依賴</text><text x="565" y="246" class="t p" font-weight="800">CloudFormation／標籤</text><text x="565" y="280" class="m p">Terraform state／EKS cluster</text><text x="565" y="326" class="t p" font-weight="800">Dependency discovery</text><text x="565" y="360" class="m p">AWS、內部與第三方 DNS 依賴</text></g>
+  <g filter="url(#shadow)"><rect x="1000" y="150" width="370" height="240" rx="28" class="box"/><rect x="1000" y="150" width="370" height="54" rx="28" fill="url(#cyan)"/><text x="1024" y="185" class="t step" fill="#071525">03 政策與失效模式評估</text><text x="1030" y="244" class="t p" font-weight="800">可用性／Multi-AZ</text><text x="1030" y="278" class="m p">Multi-Region DR／資料復原</text><text x="1030" y="324" class="t p" font-weight="800">單點、過載、延遲、誤設定</text><text x="1030" y="358" class="m p">Finding、理由與改善方向</text></g>
+
+  <path d="M440 270H525" class="line"/><path d="M905 270H990" class="line"/>
+
+  <g filter="url(#shadow)"><rect x="70" y="510" width="370" height="250" rx="28" class="box"/><rect x="70" y="510" width="370" height="54" rx="28" fill="#713f12"/><text x="94" y="545" class="t step">04 改善與變更控制</text><text x="100" y="608" class="t p" font-weight="800">擁有者 · 期限 · 風險</text><text x="100" y="646" class="m p">架構、容量、監控、runbook</text><text x="100" y="684" class="m p">備份、跨區復原、秘密管理</text><text x="100" y="722" class="m p">重新評估，不以「已讀」結案</text></g>
+  <g filter="url(#shadow)"><rect x="535" y="510" width="370" height="250" rx="28" class="box"/><rect x="535" y="510" width="370" height="54" rx="28" fill="#0e7490"/><text x="559" y="545" class="t step">05 受控韌性測試</text><text x="565" y="608" class="t p" font-weight="800">AWS Fault Injection Service</text><text x="565" y="646" class="m p">白名單目標與最小 blast radius</text><text x="565" y="684" class="m p">CloudWatch stop conditions</text><text x="565" y="722" class="m p">人工核准、備份與回退程序</text></g>
+  <g filter="url(#shadow)"><rect x="1000" y="510" width="370" height="250" rx="28" class="box"/><rect x="1000" y="510" width="370" height="54" rx="28" fill="#166534"/><text x="1024" y="545" class="t step">06 證據與持續複評</text><text x="1030" y="608" class="t p" font-weight="800">CloudWatch／CloudTrail</text><text x="1030" y="646" class="m p">技術指標與使用者旅程</text><text x="1030" y="684" class="m p">實際復原時間與資料一致性</text><text x="1030" y="722" class="m p">EventBridge 通知與改善追蹤</text></g>
+  <path d="M1185 390V450H255V500" class="line"/><path d="M440 635H525" class="line"/><path d="M905 635H990" class="line"/>
+  <path d="M1185 770V838H255V770" fill="none" stroke="#ffb85c" stroke-width="4" stroke-dasharray="10 10" marker-end="url(#arrow)"/>
+  <text x="720" y="872" text-anchor="middle" class="t p" font-weight="800">重大變更、新依賴、測試結果與事故教訓都回到模型，重新評估與驗證</text>
+</svg>
