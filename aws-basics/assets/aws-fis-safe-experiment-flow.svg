@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760" role="img" aria-labelledby="title desc">
+  <title id="title">AWS Fault Injection Service 安全實驗閉環示意圖</title>
+  <desc id="desc">從穩態指標與假設開始，經目標預覽、最小範圍故障注入、CloudWatch 停止條件、觀測與復原驗證，再回到改善與重測；安全拉桿可停止區域內所有實驗。</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#071426"/><stop offset="1" stop-color="#102c4a"/></linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#ff9900"/><stop offset="1" stop-color="#ffd08a"/></linearGradient>
+    <filter id="shadow"><feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#000" flood-opacity=".28"/></filter>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0l10 5-10 5z" fill="#73d9ff"/></marker>
+  </defs>
+  <rect width="1200" height="760" rx="30" fill="url(#bg)"/>
+  <text x="70" y="76" fill="#fff" font-size="34" font-weight="800" font-family="Arial,'Noto Sans TC',sans-serif">示意：AWS FIS 受控故障注入與驗證閉環</text>
+  <text x="70" y="112" fill="#a9c7e8" font-size="18" font-family="Arial,'Noto Sans TC',sans-serif">先定義穩態與停止界線，再用最小 blast radius 驗證復原能力</text>
+
+  <g filter="url(#shadow)" font-family="Arial,'Noto Sans TC',sans-serif">
+    <rect x="70" y="165" width="290" height="150" rx="22" fill="#102c46" stroke="#52d2ff" stroke-width="2"/>
+    <text x="95" y="203" fill="#73d9ff" font-size="16" font-weight="700">1 · 假設與穩態</text>
+    <text x="95" y="238" fill="#fff" font-size="23" font-weight="800">定義正常與失敗</text>
+    <text x="95" y="271" fill="#c8d9ed" font-size="16">業務 SLI／SLO、RTO／RPO</text>
+    <text x="95" y="296" fill="#c8d9ed" font-size="16">錯誤率、延遲、佇列與復原門檻</text>
+
+    <rect x="455" y="165" width="290" height="150" rx="22" fill="#102c46" stroke="#ffb44a" stroke-width="2"/>
+    <text x="480" y="203" fill="#ffbd66" font-size="16" font-weight="700">2 · 模板與預覽</text>
+    <text x="480" y="238" fill="#fff" font-size="23" font-weight="800">鎖定動作與目標</text>
+    <text x="480" y="271" fill="#c8d9ed" font-size="16">專用 IAM role、標籤白名單</text>
+    <text x="480" y="296" fill="#c8d9ed" font-size="16">skip-all 預覽、COUNT(1) 起步</text>
+
+    <rect x="840" y="165" width="290" height="150" rx="22" fill="#102c46" stroke="#f472b6" stroke-width="2"/>
+    <text x="865" y="203" fill="#f9a8d4" font-size="16" font-weight="700">3 · 安全門禁</text>
+    <text x="865" y="238" fill="#fff" font-size="23" font-weight="800">核准後才執行</text>
+    <text x="865" y="271" fill="#c8d9ed" font-size="16">維護窗口、變更單、回退人員</text>
+    <text x="865" y="296" fill="#c8d9ed" font-size="16">備份／跨區路徑與停止演練</text>
+
+    <rect x="840" y="420" width="290" height="150" rx="22" fill="#102c46" stroke="#fb7185" stroke-width="2"/>
+    <text x="865" y="458" fill="#fda4af" font-size="16" font-weight="700">4 · 故障注入</text>
+    <text x="865" y="493" fill="#fff" font-size="23" font-weight="800">執行真實動作</text>
+    <text x="865" y="526" fill="#c8d9ed" font-size="16">循序／平行 actions 與受限 targets</text>
+    <text x="865" y="551" fill="#c8d9ed" font-size="16">CloudWatch stop conditions 持續監看</text>
+
+    <rect x="455" y="420" width="290" height="150" rx="22" fill="#102c46" stroke="#a78bfa" stroke-width="2"/>
+    <text x="480" y="458" fill="#c4b5fd" font-size="16" font-weight="700">5 · 觀測與復原</text>
+    <text x="480" y="493" fill="#fff" font-size="23" font-weight="800">驗證系統是否撐住</text>
+    <text x="480" y="526" fill="#c8d9ed" font-size="16">CloudWatch、FIS logs、CloudTrail</text>
+    <text x="480" y="551" fill="#c8d9ed" font-size="16">告警、降級、資料一致性與 runbook</text>
+
+    <rect x="70" y="420" width="290" height="150" rx="22" fill="#102c46" stroke="#34d399" stroke-width="2"/>
+    <text x="95" y="458" fill="#6ee7b7" font-size="16" font-weight="700">6 · 改善與重測</text>
+    <text x="95" y="493" fill="#fff" font-size="23" font-weight="800">把證據變成修正</text>
+    <text x="95" y="526" fill="#c8d9ed" font-size="16">修架構、警報、容量與程序</text>
+    <text x="95" y="551" fill="#c8d9ed" font-size="16">保存報告並以相同假設再驗證</text>
+  </g>
+
+  <g fill="none" stroke="#73d9ff" stroke-width="4" marker-end="url(#arrow)">
+    <path d="M360 240h82"/><path d="M745 240h82"/><path d="M985 315v92"/>
+    <path d="M840 495h-82"/><path d="M455 495h-82"/><path d="M215 420v-90"/>
+  </g>
+
+  <rect x="195" y="635" width="810" height="74" rx="20" fill="#3b1220" stroke="#fb7185" stroke-width="2"/>
+  <text x="230" y="666" fill="#fda4af" font-size="17" font-weight="700" font-family="Arial,'Noto Sans TC',sans-serif">緊急控制：Safety lever</text>
+  <text x="230" y="692" fill="#fff" font-size="18" font-family="Arial,'Noto Sans TC',sans-serif">按帳戶與 Region 停止執行中的實驗，並阻止新實驗啟動；仍需保留人工回退與事故處理。</text>
+  <rect x="70" y="35" width="9" height="82" rx="5" fill="url(#accent)"/>
+</svg>

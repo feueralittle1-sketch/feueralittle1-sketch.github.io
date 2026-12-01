@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AWS 基礎介紹｜AWS Fault Injection Service：用受控故障驗證韌性</title>
+  <meta name="description" content="理解 AWS Fault Injection Service 的實驗模板、actions、targets、stop conditions、安全拉桿、觀測證據、成本、安全控制與共同責任。" />
+  <link rel="canonical" href="https://www.2gwine.com/aws-basics/posts/2026-12-01-aws-fault-injection-service-basics.html" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="AWS Fault Injection Service：用受控故障驗證韌性" />
+  <meta property="og:description" content="從穩態假設、目標預覽與最小 blast radius，走到停止條件、觀測、復原及持續重測。" />
+  <meta property="og:url" content="https://www.2gwine.com/aws-basics/posts/2026-12-01-aws-fault-injection-service-basics.html" />
+  <meta property="og:image" content="https://www.2gwine.com/aws-basics/assets/aws-fis-safe-experiment-flow.svg" />
+  <meta property="article:published_time" content="2026-12-01T21:30:00+08:00" />
+  <meta property="article:author" content="Dr. William" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="AWS Fault Injection Service：用受控故障驗證韌性" />
+  <meta name="twitter:description" content="掌握 AWS FIS 實驗設計、安全門禁、停止條件、證據與治理邊界。" />
+  <meta name="twitter:image" content="https://www.2gwine.com/aws-basics/assets/aws-fis-safe-experiment-flow.svg" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>body{margin:0;color:#e6eefc;background:radial-gradient(circle at 15% 5%,rgba(255,153,0,.11),transparent 24%),linear-gradient(180deg,#07111f,#0b1730 42%,#050c18);font-family:"Inter","Noto Sans TC",system-ui,sans-serif;overflow-x:hidden}.glass{background:rgba(13,26,46,.76);border:1px solid rgba(255,255,255,.09);box-shadow:0 16px 60px rgba(0,0,0,.25);backdrop-filter:blur(20px)}.prose p,.prose li{color:#c6d4eb;line-height:1.9}.prose h2{font-size:1.75rem;line-height:1.3;margin-top:2.4rem;margin-bottom:1rem;color:#fff;font-weight:800}.prose h3{font-size:1.2rem;margin-top:1.6rem;margin-bottom:.7rem;color:#ffcb8a;font-weight:800}.prose ul,.prose ol{padding-left:1.4rem}.prose ul{list-style:disc}.prose ol{list-style:decimal}.prose strong{color:#fff}.muted{color:#a8bad8}.chip{border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.05)}a{color:#8fe8ff;overflow-wrap:anywhere}.diagram{background:#081426;border:1px solid rgba(255,255,255,.1)}.diagram img{max-height:1260px;object-fit:contain}.warning{border-left:4px solid #fb7185;background:rgba(251,113,133,.09)}code{overflow-wrap:anywhere}@media(max-width:640px){.prose h2{font-size:1.45rem}.diagram{padding:.35rem!important}.diagram img{max-height:none}}</style>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"AWS Fault Injection Service：用受控故障驗證韌性","description":"理解 AWS Fault Injection Service 的實驗模板、actions、targets、stop conditions、安全拉桿、觀測證據、成本、安全控制與共同責任。","datePublished":"2026-12-01T21:30:00+08:00","dateModified":"2026-12-01T21:30:00+08:00","inLanguage":"zh-Hant","author":{"@type":"Person","name":"Dr. William"},"publisher":{"@type":"Person","name":"Dr. William"},"mainEntityOfPage":"https://www.2gwine.com/aws-basics/posts/2026-12-01-aws-fault-injection-service-basics.html","image":"https://www.2gwine.com/aws-basics/assets/aws-fis-safe-experiment-flow.svg","isPartOf":{"@type":"CollectionPage","name":"AWS 基礎介紹","url":"https://www.2gwine.com/aws-basics/"}}</script>
+  <link rel="prev" href="./2026-11-30-aws-resilience-hub-basics.html" />
+</head>
+<body>
+<header class="max-w-5xl mx-auto px-4 pt-6"><nav aria-label="主要導覽" class="glass rounded-2xl px-5 py-4 flex flex-wrap justify-between gap-3"><a class="font-bold text-white no-underline" href="../../index.html">Dr. William</a><a href="../index.html">AWS 基礎介紹</a></nav></header>
+<main class="max-w-5xl mx-auto px-4 py-10"><article class="glass rounded-3xl p-5 sm:p-8 md:p-12">
+<div class="flex flex-wrap gap-2 mb-5"><span class="chip rounded-full px-3 py-1 text-sm">AWS 基礎介紹</span><span class="chip rounded-full px-3 py-1 text-sm">韌性測試</span><span class="chip rounded-full px-3 py-1 text-sm">2026-12-01</span></div>
+<h1 class="text-4xl md:text-6xl font-black leading-tight my-5">AWS Fault Injection Service：用受控故障驗證韌性</h1>
+<p class="text-xl leading-9 muted">AWS Fault Injection Service（AWS FIS）把真實故障動作、受限目標、停止條件與觀測證據組合成可重複實驗。它的價值不是「把系統弄壞」，而是在明確 blast radius、回退路徑與業務驗收標準下，驗證多可用區、降級、告警、備份、跨區復原與人員 runbook 是否真的有效。</p>
+<p class="mt-5 muted">作者：Dr. William｜查閱與發布：2026-12-01</p>
+<div class="prose max-w-none mt-10">
+<div class="warning rounded-2xl p-5"><strong>安全邊界提醒：</strong>AWS FIS 執行的 actions 可能造成真實中斷、資料風險與費用。每次實驗都必須先完成目標預覽、最小範圍限制、CloudWatch stop conditions、備份與回退驗證；測試報告只能證明當次範圍與條件下的結果，不能取代 SLA、災難復原驗收或持續監控。</div>
+
+<h2>服務定位</h2>
+<p><strong>AWS Fault Injection Service</strong> 是受管的故障注入服務。團隊以 experiment template 定義要對哪些 AWS 資源執行哪些 actions、actions 之間的先後關係、服務執行角色、停止條件、日誌與報告設定，再由 AWS FIS 解析 targets 並執行實驗。支援動作涵蓋運算、容器、資料庫、網路與儲存等多種資源，實際項目與 Region 仍以官方 actions reference 為準。</p>
+<p>AWS FIS 適合驗證韌性假設、測試告警與 runbook、重現已知失效模式，以及把 chaos engineering 納入變更流程；它不是備份服務、流量切換器、監控平台或事故指揮工具，也不會自動判斷業務是否成功。CloudWatch、CloudTrail、AWS Backup、Route 53、Application Recovery Controller、Systems Manager 與應用層驗證仍需各自配置。</p>
+
+<h2>核心概念</h2>
+<div class="grid md:grid-cols-2 gap-4">
+<section class="chip rounded-2xl p-5"><h3 class="mt-0">實驗定義</h3><ul>
+<li><strong>Experiment template：</strong>可重複使用的實驗定義，包含 actions、targets、role、stop conditions、tags 與選用的 logs／report。</li>
+<li><strong>Action：</strong>AWS FIS 執行的故障或等待步驟；每個 action 有參數、必要權限與可支援的 target 類型。</li>
+<li><strong>Target：</strong>被 action 影響的資源，可用特定 ARN、resource tags 或 filters 選取。</li>
+<li><strong>Selection mode：</strong>決定解析後要影響全部、指定數量或指定百分比的 targets；小範圍實驗宜從單一資源開始。</li>
+<li><strong>Action sequence：</strong>未設定 startAfter 的 actions 可平行執行；有相依條件時依前置 action 完成後啟動。</li>
+<li><strong>Experiment role：</strong>AWS FIS 假設的 IAM role，只應擁有該模板執行必要 actions 的最小權限。</li>
+</ul></section>
+<section class="chip rounded-2xl p-5"><h3 class="mt-0">安全與證據</h3><ul>
+<li><strong>Target preview：</strong>以 skip-all mode 解析 targets 而不執行 actions，用來確認標籤與 filters 是否選到預期資源。</li>
+<li><strong>Stop condition：</strong>由 CloudWatch alarm 監看業務或技術門檻；告警進入 ALARM 後，AWS FIS 會停止實驗。</li>
+<li><strong>Safety lever：</strong>按帳戶與 Region 停止執行中的實驗並阻止新實驗啟動，供大範圍緊急控制使用。</li>
+<li><strong>Experiment logs：</strong>可將實驗事件與 action 狀態輸出至 CloudWatch Logs 或 Amazon S3，支援後續調查。</li>
+<li><strong>Experiment report：</strong>彙整實驗設定、時間線、CloudWatch dashboard 與 customer-provided metrics，形成可保存證據。</li>
+<li><strong>CloudTrail：</strong>記錄模板、實驗與權限相關 API 操作；需與服務日誌、資源日誌及變更紀錄交叉分析。</li>
+</ul></section>
+</div>
+
+<h2>適合與不適合的使用情境</h2>
+<h3>適合的情境</h3><ul>
+<li>驗證單一 EC2 instance、ECS task、EKS node、RDS failover 或網路中斷時，服務是否能維持既定 SLO。</li>
+<li>確認 Auto Scaling、負載平衡、重試、timeout、circuit breaker、降級與快取策略是否真的啟動。</li>
+<li>測試 CloudWatch alarms、PagerDuty／事件平台、Systems Manager automation 與人工 runbook 的完整鏈路。</li>
+<li>在非生產或已核准的生產環境重現事故失效模式，確認修正後不再出現同樣結果。</li>
+<li>配合 Resilience Hub findings 或 Well-Architected review，把架構判斷轉成可重複驗證的實驗。</li>
+<li>以多帳戶實驗驗證分散在不同 AWS accounts 的端到端服務，但需先建立受控角色與組織邊界。</li>
+</ul>
+<h3>不適合或不能單獨完成</h3><ul>
+<li>沒有穩態、業務驗收門檻、停止條件、備份、回退人員或事故通報流程，就直接對生產環境注入故障。</li>
+<li>使用過寬 resource tags、ALL 或高百分比 selection mode，卻未先執行 target preview。</li>
+<li>希望以一次成功實驗證明所有時間、Region、流量、版本與第三方依賴都具備相同韌性。</li>
+<li>需要完整 APM、日誌搜尋、容量規劃或根因分析；AWS FIS 只提供實驗控制，不取代可觀測性平台。</li>
+<li>資料不可逆、無可驗證備份，或 KMS、DNS、身分與秘密管理的復原路徑尚未演練。</li>
+<li>把故障注入當成滲透測試或漏洞掃描；AWS FIS 不是用來繞過授權或攻擊未核准資源。</li>
+</ul>
+
+<h2>示意故事案例：訂票平台驗證單一可用區故障</h2>
+<p><strong>以下為示意案例，不代表特定企業或正式部署。</strong> 一個跨兩個 Availability Zones 的訂票平台，前端經 Application Load Balancer 連接 ECS services，訂單寫入 Aurora，工作事件送入 SQS。團隊聲稱任一可用區失效時，使用者仍能完成查詢與下單，但過去只有架構圖，沒有以真實故障驗證。</p>
+<p>團隊先定義穩態：每分鐘成功下單量不得低於基準的 85%、錯誤率不得超過 2%、p95 latency 不得超過 1.5 秒、SQS oldest message age 不得超過 120 秒，且不得出現重複訂單。實驗模板只選取標記為核准測試範圍的 ECS tasks 與一個可用區，selection mode 從 COUNT(1) 開始；CloudWatch alarms 監看錯誤率、延遲、佇列、資料庫連線與業務交易結果。</p>
+<p>在維護窗口與雙人核准後，團隊執行 target preview，確認 resolved targets 不含共享平台或未核准工作負載。正式實驗期間，若任一 stop condition 進入 ALARM，AWS FIS 停止後續 actions，值班人員依 runbook 確認服務回復；若區域內多個實驗出現異常，授權人員可啟用 safety lever。結果顯示負載平衡能移轉流量，但連線池重建造成延遲尖峰，且告警比使用者錯誤晚三分鐘。團隊修正健康檢查、連線池與告警門檻後，以相同模板重測並保存報告。</p>
+
+<figure class="diagram rounded-2xl p-3 sm:p-5 my-7"><picture><source media="(max-width: 640px)" srcset="../assets/aws-fis-safe-experiment-flow-mobile.svg" /><img class="w-full h-auto mx-auto" loading="lazy" src="../assets/aws-fis-safe-experiment-flow.svg" alt="示意：AWS Fault Injection Service 從穩態假設、目標預覽、安全門禁、故障注入、CloudWatch 停止條件、觀測復原到改善重測的閉環" /></picture><figcaption class="muted text-sm mt-3 px-2 pb-2">原創示意圖：先縮小 blast radius 並證明停止與回退有效，再逐步增加故障強度；每次實驗都要回到改善與重測。</figcaption></figure>
+
+<h2>建置或運作流程</h2>
+<ol>
+<li>從業務影響分析開始，列出關鍵使用者旅程、擁有者、SLI／SLO、RTO、RPO、資料一致性與法遵限制。</li>
+<li>把要驗證的韌性假設寫成可測量敘述，例如「單一可用區失效時，成功交易率仍高於核准門檻」。</li>
+<li>建立基準時段與穩態資料，確認 CloudWatch metrics、application metrics、logs、traces 與業務結果可被觀測。</li>
+<li>優先在隔離的非生產帳戶驗證 action 行為；只有無法在非生產證明的假設，才進入受核准的生產實驗。</li>
+<li>人員以 IAM Identity Center、MFA、短期憑證與最小權限建立或啟動模板；禁止使用長期 Access Key 執行日常操作。</li>
+<li>為每類實驗建立專用 experiment role，不共用高權限管理角色；限制 actions、target resources、iam:PassRole 與條件。</li>
+<li>使用 resource tags 與明確 filters 建立 targets，避免選取共享網路、KMS、資料庫或其他租戶資源。</li>
+<li>從 COUNT(1) 或最低可行百分比開始，設定最大 action duration、前後順序與必要 wait actions。</li>
+<li>建立至少一個 CloudWatch stop condition；除技術指標外，加入交易成功率、資料錯誤或使用者旅程指標。</li>
+<li>先測試 alarms 能進入 ALARM，且不是因 missing data 長期停在 INSUFFICIENT_DATA；不使用純裝飾 alarm。</li>
+<li>設定 FIS experiment logs 到受保護的 CloudWatch Logs 或 S3，限制讀取、啟用保留期並使用 KMS 加密。</li>
+<li>需要正式證據時啟用 experiment report，選入必要 CloudWatch dashboards 與 customer-provided metrics，避免納入敏感資料。</li>
+<li>在 skip-all mode 執行 target preview，人工核對 resolved targets、帳戶、Region、標籤、filters 與 resource count。</li>
+<li>完成變更單、維護窗口、服務擁有者與資安核准；指定實驗指揮者、觀測者、回退者與溝通窗口。</li>
+<li>確認 AWS Backup、原生快照或跨區副本可還原，並驗證 KMS key、Secrets Manager／Parameter Store、DNS 與身分路徑。</li>
+<li>預先演練停止實驗、手動回退與 safety lever；safety lever 的啟用權限只授予少數緊急控制角色。</li>
+<li>開始實驗後同步觀察 AWS FIS 狀態、CloudWatch dashboards、應用日誌、業務交易、告警與資源健康。</li>
+<li>stop condition 觸發、範圍超出、資料風險或觀測失效時立即停止，不以「完成測試」為由延後回退。</li>
+<li>確認所有 targets 回復穩態、資料一致、佇列排空、容量恢復與告警關閉後，才結束變更窗口。</li>
+<li>保存 experiment report、logs、CloudTrail、變更紀錄、實際復原時間、未預期行為與殘餘風險。</li>
+<li>把結果轉成架構、容量、警報、runbook、備份與跨區復原修正，再用相同假設重測。</li>
+<li>將模板納入定期演練與版本管理；每次 action、資源標籤、Region、服務版本或組織邊界變更後重新審查。</li>
+</ol>
+
+<h2>成本、可用性與維運考量</h2>
+<p>AWS FIS 的主要費用依 action-minute 計算，多帳戶實驗會依官方定價規則增加目標帳戶相關費用；實驗同時使用的 EC2、ECS、EKS、RDS、CloudWatch、CloudWatch Logs、S3、KMS、資料傳輸及其他服務仍各自收費。等待時間、平行 actions、跨帳戶範圍、日誌量、報告 metrics 與重複演練頻率都會影響總成本，正式估算應以目標 Region 與執行當日 AWS Pricing 頁為準。</p>
+<p>實驗成本不能只看 AWS FIS 帳單。維護窗口、人員待命、測試資料、容量預留、備份、跨區副本、觀測平台與可能的服務降級都屬於韌性驗證成本。將高風險大實驗拆成多個可驗證的小實驗，通常更容易控制費用、停損與根因。</p>
+<p>AWS FIS 服務本身的可用不等於被測系統具備韌性。實驗控制平面、CloudWatch alarm、IAM、KMS、DNS、Secrets Manager、網路出口與第三方通報都可能形成依賴；需要在 runbook 中明確定義當 AWS FIS、監控或通知鏈本身不可用時的人工處理方式。</p>
+
+<h2>AWS FIS 特有資安風險與控制</h2>
+<ul>
+<li><strong>Experiment role 權限過大：</strong>依 action reference 建立最小權限角色，限制 resource ARN、tags、Region 與 iam:PassRole；不直接附加管理員權限。</li>
+<li><strong>模板建立者與執行者未分離：</strong>高風險生產模板採職責分離、變更核准與雙人覆核；只有指定角色可 start experiment。</li>
+<li><strong>Target selection 誤中共享資源：</strong>使用專用測試標籤、帳戶與 Region 條件，先以 skip-all preview 檢查 resolved targets，從 COUNT(1) 起步。</li>
+<li><strong>標籤遭竄改擴大 blast radius：</strong>以 AWS Organizations SCP、tag policies、AWS Config 與 CloudTrail 監控關鍵標籤變更，限制誰能修改測試標記。</li>
+<li><strong>Stop condition 無效：</strong>預先觸發並驗證 alarm，設定 missing data 行為，使用能反映使用者結果的 metrics，不只監看 CPU。</li>
+<li><strong>Safety lever 遭濫用或無人可用：</strong>啟用與停用權限分離，使用 MFA／短期憑證與 break-glass 程序，對狀態變更建立 CloudTrail／EventBridge 告警。</li>
+<li><strong>網路隔離被破壞：</strong>對安全群組、NACL、VPC endpoints、Network Firewall、PrivateLink 與 egress actions 設定白名單；避免故障動作意外開啟公開路徑。</li>
+<li><strong>公開存取風險：</strong>測試用 S3、logs、reports 與 artifacts 套用 Block Public Access、bucket policy 與最小讀取；不得用公開 URL 分享證據。</li>
+<li><strong>KMS 成為單點或解密失敗：</strong>限制 key policy 與 grants，記錄使用，驗證備份、日誌與跨區復原所需 key 可用；不得為了測試取消必要加密。</li>
+<li><strong>秘密進入模板或日誌：</strong>執行期值從 Secrets Manager 或 Parameter Store 取得，輸出遮罩；模板、tags、action parameters、reports 與公開文件不得放入 credential、Token、密碼或 cookie。</li>
+<li><strong>實驗證據含敏感資訊：</strong>CloudWatch dashboards、logs 與 reports 僅收必要欄位，套用 KMS、保留期、資料分類與讀取稽核。</li>
+<li><strong>多帳戶信任過寬：</strong>每個 target account 使用專用 role、外部條件與組織限制，只允許中央實驗帳戶假設必要權限。</li>
+<li><strong>容器 RBAC 過寬：</strong>EKS actions 的 Kubernetes service account 與 Role 以 namespace 和必要 verbs 為界，測試後移除臨時綁定。</li>
+<li><strong>CloudTrail 只記控制面：</strong>同時保留 FIS experiment logs、資源服務日誌、VPC Flow Logs、應用 metrics 與業務交易證據。</li>
+<li><strong>資料破壞無法回復：</strong>執行前建立並驗證 AWS Backup、snapshot、point-in-time recovery 或跨區副本，明確排除不可逆 action。</li>
+<li><strong>連鎖故障超出單一服務：</strong>列出 shared VPC、DNS、KMS、身分、佇列、資料庫與第三方依賴；每一階段只增加一個可解釋變因。</li>
+</ul>
+
+<h2>共同責任邊界</h2>
+<p>AWS 負責 AWS FIS 受管服務及其底層雲端基礎設施的安全，提供模板、actions、targets、selection modes、stop conditions、target preview、safety lever、logs 與 reports 等控制能力；各被測 AWS 服務仍依其服務責任模型運作。AWS 不替客戶決定哪些資源可被中斷、什麼指標代表業務成功、何時應回退，或一次實驗結果是否足以滿足法遵與 SLA。</p>
+<p>客戶負責實驗假設、target 範圍、IAM 最小權限、MFA／短期憑證、職責分離、網路隔離、公開存取、KMS、Secrets Manager／Parameter Store、CloudTrail／CloudWatch、備份、跨區復原、停止條件、safety lever 權限、維護窗口、資料保護、人員核准、事故處理與結果驗收。第三方 SaaS、電信網路、地端系統與業務流程仍有各自責任邊界。</p>
+
+<h2>建置與驗證可執行檢查清單</h2>
+<ul>
+<li>□ 實驗假設、業務旅程、SLI／SLO、RTO、RPO 與驗收門檻已核准。</li>
+<li>□ 先在非生產環境驗證 action 行為，生產實驗有書面必要性與維護窗口。</li>
+<li>□ 操作人員使用 IAM Identity Center、MFA、短期憑證與最小權限。</li>
+<li>□ 模板建立、核准、啟動、停止與 safety lever 權限已分離。</li>
+<li>□ Experiment role 只包含必要 actions、targets 與 iam:PassRole 權限。</li>
+<li>□ Targets 使用專用標籤、帳戶、Region 與 filters，沒有共享或未核准資源。</li>
+<li>□ 已以 skip-all mode 執行 target preview，resolved targets 由兩人覆核。</li>
+<li>□ Selection mode 從 COUNT(1) 或最低可行百分比開始。</li>
+<li>□ Actions 的順序、平行關係、duration、wait 與最大影響範圍已審查。</li>
+<li>□ 至少一個 CloudWatch stop condition 已實際觸發驗證。</li>
+<li>□ Missing data、告警延遲、複合告警與使用者旅程 metrics 已納入。</li>
+<li>□ 停止實驗、人工回退、事故通報與 safety lever 已演練。</li>
+<li>□ CloudWatch Logs 或 S3 中的 FIS logs 已加密、限權並設定保留期。</li>
+<li>□ Experiment report 只包含必要 dashboards 與 metrics，沒有敏感資料。</li>
+<li>□ CloudTrail、EventBridge 與 CloudWatch 對模板、角色、實驗及 safety lever 變更有告警。</li>
+<li>□ 網路隔離、security groups、NACL、VPC endpoints、WAF 與 egress 控制不會因實驗意外放寬。</li>
+<li>□ S3、logs、reports、snapshots 與測試 artifacts 均無公開存取。</li>
+<li>□ KMS key policy、grants、停用與跨區解密路徑已驗證。</li>
+<li>□ Secrets Manager／Parameter Store 用於執行期秘密，輸出與記錄已遮罩。</li>
+<li>□ 模板、tags、parameters、程式碼、日誌與公開文件沒有 credential、Access Key、Secret Key、Token、密碼或 cookie 值。</li>
+<li>□ AWS Backup、snapshot、PITR 或跨區副本可實際還原，資料一致性有檢查方式。</li>
+<li>□ 實驗期間有指揮者、觀測者、回退者與服務擁有者同步值守。</li>
+<li>□ 結束前已確認 targets、容量、佇列、資料、告警與使用者旅程全部回到穩態。</li>
+<li>□ 實際復原時間、非預期行為、殘餘風險與改善擁有者都有紀錄。</li>
+<li>□ 修正後已用相同假設重測，且模板版本與證據可追溯。</li>
+</ul>
+
+<h2>AWS 官方一手來源</h2>
+<ul>
+<li><a href="https://docs.aws.amazon.com/fis/latest/userguide/what-is.html" target="_blank" rel="noopener noreferrer">What is AWS Fault Injection Service?</a>（查閱：2026-12-01）</li>
+<li><a href="https://docs.aws.amazon.com/fis/latest/userguide/experiment-templates.html" target="_blank" rel="noopener noreferrer">AWS FIS experiment template components</a>（查閱：2026-12-01）</li>
+<li><a href="https://docs.aws.amazon.com/fis/latest/userguide/fis-actions-reference.html" target="_blank" rel="noopener noreferrer">AWS FIS Actions reference</a>（查閱：2026-12-01）</li>
+<li><a href="https://docs.aws.amazon.com/fis/latest/userguide/targets.html" target="_blank" rel="noopener noreferrer">Targets for AWS FIS actions</a>（查閱：2026-12-01）</li>
+<li><a href="https://docs.aws.amazon.com/fis/latest/userguide/generate-target-preview.html" target="_blank" rel="noopener noreferrer">Generate a target preview from an experiment template</a>（查閱：2026-12-01）</li>
+<li><a href="https://docs.aws.amazon.com/fis/latest/userguide/stop-conditions.html" target="_blank" rel="noopener noreferrer">Stop conditions for AWS FIS</a>（查閱：2026-12-01）</li>
+<li><a href="https://docs.aws.amazon.com/fis/latest/userguide/safety-lever.html" target="_blank" rel="noopener noreferrer">Safety levers for AWS FIS</a>（查閱：2026-12-01）</li>
+<li><a href="https://docs.aws.amazon.com/fis/latest/userguide/monitoring-logging.html" target="_blank" rel="noopener noreferrer">Experiment logging for AWS FIS</a>（查閱：2026-12-01）</li>
+<li><a href="https://docs.aws.amazon.com/fis/latest/userguide/experiment-report-configuration.html" target="_blank" rel="noopener noreferrer">Experiment report configurations for AWS FIS</a>（查閱：2026-12-01）</li>
+<li><a href="https://docs.aws.amazon.com/fis/latest/userguide/getting-started-iam-service-role.html" target="_blank" rel="noopener noreferrer">IAM roles for AWS FIS experiments</a>（查閱：2026-12-01）</li>
+<li><a href="https://docs.aws.amazon.com/fis/latest/userguide/logging-using-cloudtrail.html" target="_blank" rel="noopener noreferrer">Logging AWS FIS API calls using AWS CloudTrail</a>（查閱：2026-12-01）</li>
+<li><a href="https://aws.amazon.com/fis/pricing/" target="_blank" rel="noopener noreferrer">AWS Fault Injection Service pricing</a>（查閱：2026-12-01）</li>
+<li><a href="https://aws.amazon.com/compliance/shared-responsibility-model/" target="_blank" rel="noopener noreferrer">AWS Shared Responsibility Model</a>（查閱：2026-12-01）</li>
+</ul>
+
+<h2>內容說明</h2>
+<p>本文依 2026-12-01 可查閱的 AWS 官方文件整理。AWS FIS 支援 actions、target 類型、Region、配額、multi-account 功能、logs、reports、IAM permissions 與定價可能調整；正式導入前應以目標帳戶與 Region 的最新 actions reference、Service Quotas、Pricing、概念驗證、資安與法遵審查、受控演練及業務驗收為準。</p>
+</div>
+<nav aria-label="文章導覽" class="mt-10 pt-8 border-t border-white/10 grid sm:grid-cols-2 gap-4"><a class="glass rounded-2xl p-5 block" href="./2026-11-30-aws-resilience-hub-basics.html" rel="prev"><span class="muted text-sm">← 上一篇文章</span><strong class="block text-white mt-2">AWS Resilience Hub：從失效模式評估到韌性驗證</strong></a><span aria-disabled="true" class="glass rounded-2xl p-5 block opacity-60 sm:text-right"><span class="muted text-sm">下一篇文章 →</span><strong class="block text-white mt-2">本系列最新文章</strong></span></nav>
+</article></main>
+<footer class="max-w-5xl mx-auto px-4 pb-12 text-center muted"><p>© 2026 Dr. William · AWS 基礎介紹</p></footer>
+</body></html>
