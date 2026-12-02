@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AWS 基礎介紹｜Amazon Application Recovery Controller：受控多區域切換</title>
+  <meta name="description" content="理解 Amazon Application Recovery Controller 的 routing control、control panel、safety rules、高可用資料平面、成本、安全控制與共同責任。" />
+  <link rel="canonical" href="https://www.2gwine.com/aws-basics/posts/2026-12-02-amazon-application-recovery-controller-basics.html" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="Amazon Application Recovery Controller：受控多區域切換" />
+  <meta property="og:description" content="從雙區域待命、健康判斷與安全規則，走到 routing control、流量移轉、驗證及受控切回。" />
+  <meta property="og:url" content="https://www.2gwine.com/aws-basics/posts/2026-12-02-amazon-application-recovery-controller-basics.html" />
+  <meta property="og:image" content="https://www.2gwine.com/aws-basics/assets/aws-arc-recovery-control-flow.svg" />
+  <meta property="article:published_time" content="2026-12-02T21:30:00+08:00" />
+  <meta property="article:author" content="Dr. William" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Amazon Application Recovery Controller：受控多區域切換" />
+  <meta name="twitter:description" content="掌握 ARC routing control、安全規則、資料平面操作、復原演練與責任邊界。" />
+  <meta name="twitter:image" content="https://www.2gwine.com/aws-basics/assets/aws-arc-recovery-control-flow.svg" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>body{margin:0;color:#e6eefc;background:radial-gradient(circle at 15% 5%,rgba(255,153,0,.11),transparent 24%),linear-gradient(180deg,#07111f,#0b1730 42%,#050c18);font-family:"Inter","Noto Sans TC",system-ui,sans-serif;overflow-x:hidden}.glass{background:rgba(13,26,46,.76);border:1px solid rgba(255,255,255,.09);box-shadow:0 16px 60px rgba(0,0,0,.25);backdrop-filter:blur(20px)}.prose p,.prose li{color:#c6d4eb;line-height:1.9}.prose h2{font-size:1.75rem;line-height:1.3;margin-top:2.4rem;margin-bottom:1rem;color:#fff;font-weight:800}.prose h3{font-size:1.2rem;margin-top:1.6rem;margin-bottom:.7rem;color:#ffcb8a;font-weight:800}.prose ul,.prose ol{padding-left:1.4rem}.prose ul{list-style:disc}.prose ol{list-style:decimal}.prose strong{color:#fff}.muted{color:#a8bad8}.chip{border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.05)}a{color:#8fe8ff;overflow-wrap:anywhere}.diagram{background:#081426;border:1px solid rgba(255,255,255,.1)}.diagram img{max-height:1260px;object-fit:contain}.warning{border-left:4px solid #fb7185;background:rgba(251,113,133,.09)}code{overflow-wrap:anywhere}@media(max-width:640px){.prose h2{font-size:1.45rem}.diagram{padding:.35rem!important}.diagram img{max-height:none}}</style>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Amazon Application Recovery Controller：受控多區域切換","description":"理解 Amazon Application Recovery Controller 的 routing control、control panel、safety rules、高可用資料平面、成本、安全控制與共同責任。","datePublished":"2026-12-02T21:30:00+08:00","dateModified":"2026-12-02T21:30:00+08:00","inLanguage":"zh-Hant","author":{"@type":"Person","name":"Dr. William"},"publisher":{"@type":"Person","name":"Dr. William"},"mainEntityOfPage":"https://www.2gwine.com/aws-basics/posts/2026-12-02-amazon-application-recovery-controller-basics.html","image":"https://www.2gwine.com/aws-basics/assets/aws-arc-recovery-control-flow.svg","isPartOf":{"@type":"CollectionPage","name":"AWS 基礎介紹","url":"https://www.2gwine.com/aws-basics/"}}</script>
+  <link rel="prev" href="./2026-12-01-aws-fault-injection-service-basics.html" />
+</head>
+<body>
+<header class="max-w-5xl mx-auto px-4 pt-6"><nav aria-label="主要導覽" class="glass rounded-2xl px-5 py-4 flex flex-wrap justify-between gap-3"><a class="font-bold text-white no-underline" href="../../index.html">Dr. William</a><a href="../index.html">AWS 基礎介紹</a></nav></header>
+<main class="max-w-5xl mx-auto px-4 py-10"><article class="glass rounded-3xl p-5 sm:p-8 md:p-12">
+<div class="flex flex-wrap gap-2 mb-5"><span class="chip rounded-full px-3 py-1 text-sm">AWS 基礎介紹</span><span class="chip rounded-full px-3 py-1 text-sm">多區域復原</span><span class="chip rounded-full px-3 py-1 text-sm">2026-12-02</span></div>
+<h1 class="text-4xl md:text-6xl font-black leading-tight my-5">Amazon Application Recovery Controller：受控多區域切換</h1>
+<p class="text-xl leading-9 muted">Amazon Application Recovery Controller（ARC）的 routing control 讓團隊以高可用資料平面控制復原流量，並用 safety rules 阻止容易造成全面中斷的狀態組合。它不是資料複寫、應用部署、健康判斷或自動災難復原的替代品；真正可用的切換，仍取決於復原區域容量、資料一致性、身分、金鑰、秘密、DNS、觀測與可重複演練。</p>
+<p class="mt-5 muted">作者：Dr. William｜查閱與發布：2026-12-02</p>
+<div class="prose max-w-none mt-10">
+<div class="warning rounded-2xl p-5"><strong>復原邊界提醒：</strong>routing control 的狀態變更可能直接改變正式流量。事故期間應使用事先測試的高可用資料平面端點與受限權限，不把 ARC 控制面、臨時建立權限或人工記憶當成唯一操作路徑；每次切換都要有核准、觀測、回退與資料一致性門檻。</div>
+
+<h2>服務定位</h2>
+<p><strong>Amazon Application Recovery Controller</strong> 是 AWS 的應用程式復原控制服務。本文聚焦 routing control：團隊建立 cluster、control panel 與 routing controls，再以 safety rules 約束可接受的狀態組合。應用的 DNS 或負載平衡健康檢查可依 routing control 狀態決定主要或復原端點是否接收流量。</p>
+<p>ARC 適合已具備多可用區或多區域架構、需要可預測切換程序與防呆控制的關鍵系統。它不會建立備援環境、不會複寫資料、不會自動修復應用，也不保證切換後符合 RTO、RPO 或業務 SLO。這些結果必須以架構、容量、資料保護與演練證明。</p>
+
+<h2>核心概念</h2>
+<div class="grid md:grid-cols-2 gap-4">
+<section class="chip rounded-2xl p-5"><h3 class="mt-0">控制資源</h3><ul>
+<li><strong>Cluster：</strong>承載 routing control 狀態的區域性資源，提供跨多個 AWS Regions 的資料平面端點。</li>
+<li><strong>Control panel：</strong>將同一應用或復原邊界的 routing controls 分組，方便套用安全規則。</li>
+<li><strong>Routing control：</strong>可切換為 On 或 Off 的狀態；通常與 Route 53 health check 或既定流量路徑整合。</li>
+<li><strong>Data plane：</strong>事故時讀寫 routing control 狀態的高可用 API 路徑；應預先保存及測試端點清單。</li>
+<li><strong>Control plane：</strong>建立與管理 cluster、control panel、routing control 與 safety rule；不應成為事故時唯一依賴。</li>
+</ul></section>
+<section class="chip rounded-2xl p-5"><h3 class="mt-0">安全規則</h3><ul>
+<li><strong>Assertion safety rule：</strong>要求一組 routing controls 至少維持指定數量為 On，避免所有端點同時停止接流量。</li>
+<li><strong>Gating safety rule：</strong>以一組 gating controls 決定另一組 target controls 是否允許變更，可用於變更凍結或雙人程序。</li>
+<li><strong>Rule evaluation：</strong>每次狀態更新都要通過相關安全規則；批次更新仍應限制範圍並驗證結果。</li>
+<li><strong>Readiness：</strong>切換前的真正就緒包含容量、版本、資料、金鑰、秘密、網路、外部依賴與觀測，不只是 routing control 可操作。</li>
+<li><strong>Runbook：</strong>記錄誰能切換、使用哪個資料平面端點、驗收門檻、回退條件與證據位置。</li>
+</ul></section>
+</div>
+
+<h2>適合與不適合的使用情境</h2>
+<h3>適合的情境</h3><ul>
+<li>主要與復原區域都已部署可獨立承接流量的應用、資料層與依賴。</li>
+<li>需要以明確 On／Off 狀態控制 Route 53 或負載平衡路徑，而不是在事故時臨時修改大量 DNS 設定。</li>
+<li>希望用 assertion rule 防止雙端同時關閉，或用 gating rule 建立維護窗口與核准門禁。</li>
+<li>需要把跨區切換納入季度演練、變更管理、CloudTrail 稽核與事後檢討。</li>
+<li>控制面可能受事件影響，仍要透過事先測試的資料平面端點執行核心復原動作。</li>
+</ul>
+<h3>不適合或不能單獨完成</h3><ul>
+<li>只有單一區域、單一資料庫或未建立可承載正式負載的復原環境。</li>
+<li>希望 ARC 自動判斷業務健康、複寫資料、部署備援服務或修復不相容版本。</li>
+<li>資料存在衝突寫入、未定義主從邊界，或切換後無法確認交易完整性。</li>
+<li>將 routing control 當成權限繞過工具，或讓所有維運人員都能直接變更正式流量。</li>
+<li>沒有可測量 RTO／RPO、業務驗收、回退程序與固定演練，只期待事故時首次操作成功。</li>
+</ul>
+
+<h2>示意故事案例：票務平台跨區域切換</h2>
+<p><strong>以下為示意案例，不代表特定企業或正式部署。</strong> 一個票務平台以台北使用者為主要客群，主要工作負載位於一個 AWS Region，另一個 Region 保持可承載 100% 尖峰交易的復原環境。應用版本、容器映像、KMS 設定、Secrets Manager 機密、WAF 規則與 Route 53 路徑都以受控管線同步；資料庫採跨區複寫，並定義切換前停止主要區域寫入與確認複寫延遲的門檻。</p>
+<p>團隊為兩個區域建立 routing controls，assertion rule 要求至少一端保持 On；另一組 gating controls 只有在事故指揮者與資料擁有者完成核准後才開啟變更。CloudWatch 與業務指標顯示主要區域交易錯誤率持續超標後，值班人員使用 IAM Identity Center、MFA 與短期角色，透過預先測試的 ARC 資料平面端點批次關閉主要端、開啟復原端。</p>
+<p>切換後，團隊驗證登入、查詢、付款、訂單冪等、資料一致性、第三方金流、告警與客服流程。若複寫落後或復原區域容量不足，立即依 runbook 回退。事件結束後保留 CloudTrail、CloudWatch、資料庫狀態與交易證據，修正門檻，再於隔離窗口演練 failback。</p>
+
+<figure class="diagram rounded-2xl p-3 sm:p-5 my-7"><picture><source media="(max-width: 640px)" srcset="../assets/aws-arc-recovery-control-flow-mobile.svg" /><img class="w-full h-auto mx-auto" loading="lazy" src="../assets/aws-arc-recovery-control-flow.svg" alt="示意：Amazon Application Recovery Controller 從雙區域待命、健康與決策、安全規則門禁、更新 routing control、流量移轉到驗證與回復的流程" /></picture><figcaption class="muted text-sm mt-3 px-2 pb-2">原創示意圖：ARC 負責受控變更流量方向；復原環境、資料、身分、金鑰、秘密、容量與業務驗收必須事先完成。</figcaption></figure>
+
+<h2>建置或運作流程</h2>
+<ol>
+<li>完成業務影響分析，定義關鍵使用者旅程、RTO、RPO、資料一致性與最大可接受停機。</li>
+<li>在不同 Availability Zones 或 Regions 建立可獨立運作的主要與復原環境，避免共享單點。</li>
+<li>以基礎設施即程式碼同步網路、運算、WAF、IAM、KMS、Secrets Manager／Parameter Store 與觀測設定。</li>
+<li>設計資料複寫、停寫、升級主節點、衝突處理、備份與跨區還原程序，實測資料驗證。</li>
+<li>建立 ARC cluster、control panel 與每個流量單元的 routing controls。</li>
+<li>把 routing controls 與 Route 53 health checks 或核准的流量路徑整合，避免手動散改 DNS。</li>
+<li>建立 assertion safety rule，確保至少一個可服務端點維持開啟。</li>
+<li>依需要建立 gating safety rule，把維護、切換或高風險狀態變更綁定核准門禁。</li>
+<li>建立專用最小權限角色，日常人員經 IAM Identity Center、MFA 與短期憑證操作；限制長期 Access Key。</li>
+<li>記錄所有 ARC 資料平面端點，從實際值班網路測試讀取與更新路徑，不依賴事故時查文件。</li>
+<li>建立 CloudWatch 技術與業務指標，明確定義何時切換、何時停止、何時回退。</li>
+<li>確認復原區域有足夠配額與容量，且外部 API、憑證、秘密、金鑰、網路出口與通知皆可用。</li>
+<li>在非正式環境或受控窗口執行 game day，驗證 On／Off 組合、安全規則、Route 53 結果與 TTL 影響。</li>
+<li>正式事件由事故指揮者核准，使用資料平面 API 更新 routing controls，立即核對實際狀態。</li>
+<li>同步驗證交易、資料、容量、錯誤率、延遲、佇列、第三方依賴與客服通報。</li>
+<li>保存 CloudTrail、CloudWatch、變更單與業務證據，依原因決定持續在復原區域運作或受控 failback。</li>
+<li>每次架構、帳戶、Region、DNS、KMS、資料庫或身分變更後重新演練並更新 runbook。</li>
+</ol>
+
+<h2>成本、可用性與維運考量</h2>
+<p>ARC routing control 依 cluster 使用時間計費；Route 53 health checks、DNS 查詢、CloudWatch、CloudTrail、KMS、資料傳輸與兩套工作負載另行計費。真正的成本主體通常是復原區域容量、跨區資料複寫、備份、觀測、人員演練與必要的容量保留。正式估算應以使用 Region 與查閱當日 AWS Pricing 頁為準。</p>
+<p>ARC 的資料平面以多個區域性端點提供高可用操作路徑，但應用可用性仍受復原環境、資料層、Route 53 TTL、用戶端快取、第三方依賴與配額影響。只建立 routing controls 而未配置可承載負載的備援容量，無法形成可用的災難復原能力。</p>
+<p>維運上要控制 routing control 數量與命名，避免一個控制項同時代表多個不相干服務；安全規則也要隨拓樸變更。每次演練應量測實際偵測時間、核准時間、流量收斂時間、資料落後量與完整恢復時間。</p>
+
+<h2>ARC 特有資安風險與控制</h2>
+<ul>
+<li><strong>流量切換權限過大：</strong>將 cluster 狀態更新與控制面資源管理拆成不同角色，限制資源 ARN、動作與 Region；高風險操作採雙人核准。</li>
+<li><strong>事故時依賴控制面：</strong>預先測試資料平面端點、CLI／API runbook 與網路路徑，避免控制面異常時無法操作。</li>
+<li><strong>錯誤狀態造成雙端關閉：</strong>使用 assertion rule 保持至少一端 On，並在演練中驗證規則真的阻擋危險組合。</li>
+<li><strong>雙端同時寫入：</strong>將 routing control 與資料庫升級主節點、停寫及一致性檢查串成同一 runbook，不以流量切換取代資料仲裁。</li>
+<li><strong>Gating control 被繞過：</strong>限制修改 safety rule、control panel 與 routing control 的權限，對規則刪除或變更建立 CloudTrail 告警。</li>
+<li><strong>長期憑證外洩：</strong>日常操作使用 IAM Identity Center、MFA 與短期憑證；緊急角色採受控 break-glass 程序、限時啟用與事後覆核。</li>
+<li><strong>網路路徑在事故時不可用：</strong>從值班環境測試 ARC API、Route 53、CloudWatch、CloudTrail、KMS 與秘密管理端點；必要時配置受控 VPC endpoints 或備援出口。</li>
+<li><strong>復原端點意外公開：</strong>復原區域維持相同 WAF、Shield、Security Group、NACL、TLS 與來源限制，不因待命而放寬公開存取。</li>
+<li><strong>KMS 或秘密未跨區可用：</strong>驗證 KMS key policy、多區域策略、Secrets Manager 複寫或 Parameter Store 重建；不得在 runbook、程式碼或日誌寫入任何秘密值。</li>
+<li><strong>觀測盲點：</strong>CloudWatch 同時監看主要與復原區域，CloudTrail 集中保存控制面與 routing control API 事件，告警通道不得只依賴故障區域。</li>
+<li><strong>備份可用但無法還原：</strong>以 AWS Backup、原生快照與跨區副本建立隔離復原點，定期驗證還原、金鑰、版本與資料完整性。</li>
+<li><strong>設定漂移：</strong>以 CloudFormation、AWS Config 與變更管制比較兩區域的網路、版本、IAM、WAF、KMS、秘密與告警。</li>
+<li><strong>過度自動化切換：</strong>自動化必須同時考慮資料一致性、誤報、依賴健康與回退；對不可逆或可能造成 split-brain 的步驟保留明確核准。</li>
+</ul>
+
+<h2>共同責任邊界</h2>
+<p>AWS 負責 ARC 受管服務及底層雲端基礎設施的安全，提供 cluster、control panel、routing control、safety rules 與高可用資料平面 API。AWS 不替客戶建立復原區域、不決定何時切換、不保證應用與資料在切換後一致，也不替客戶驗收 RTO、RPO、SLO 或法遵結果。</p>
+<p>客戶負責架構與資料策略、IAM 最小權限、MFA／短期憑證、網路隔離、公開存取、KMS、Secrets Manager／Parameter Store、CloudTrail／CloudWatch、備份與跨區復原、Route 53 整合、容量、safety rules、runbook、演練、事件核准、業務驗收與 failback。SaaS、電信、付款與其他外部依賴仍有各自責任邊界。</p>
+
+<h2>建置與驗證可執行檢查清單</h2>
+<ul>
+<li>□ 關鍵旅程、RTO、RPO、資料一致性與切換驗收門檻已核准。</li>
+<li>□ 復原區域能在配額、容量、版本與外部依賴上承接目標負載。</li>
+<li>□ 資料複寫、停寫、主節點升級、衝突處理與 failback 已演練。</li>
+<li>□ Cluster、control panel 與 routing controls 的命名及責任邊界清楚。</li>
+<li>□ Assertion rules 可阻止所有端點同時 Off。</li>
+<li>□ Gating rules 與核准程序已實際測試，不能被一般操作角色繞過。</li>
+<li>□ 人員使用 IAM Identity Center、MFA、短期憑證與最小權限。</li>
+<li>□ 控制面管理、資料平面切換、規則修改與稽核權限已分離。</li>
+<li>□ 所有資料平面端點已從實際值班網路測試並寫入離線可用 runbook。</li>
+<li>□ Route 53 health checks、TTL、用戶端快取與流量收斂時間已量測。</li>
+<li>□ 復原端 WAF、Shield、Security Group、NACL、TLS 與公開存取政策一致。</li>
+<li>□ KMS、Secrets Manager／Parameter Store 在復原區域可用且權限正確。</li>
+<li>□ CloudWatch 同時涵蓋技術與業務指標，切換與回退條件明確。</li>
+<li>□ CloudTrail 集中記錄 cluster、規則、routing control 與 IAM 變更。</li>
+<li>□ AWS Backup、快照與跨區副本已完成實際還原與資料驗證。</li>
+<li>□ 程式碼、runbook、日誌與公開文件沒有 credential、Access Key、Secret Key、Token、密碼或 cookie 值。</li>
+<li>□ Game day 包含錯誤切換、安全規則阻擋、觀測失效與人工回退情境。</li>
+<li>□ 每次切換後都有交易、資料、容量、告警與第三方依賴驗收。</li>
+<li>□ 實際偵測、核准、切換、資料收斂與完整復原時間都有紀錄。</li>
+<li>□ 架構或權限變更後已重跑演練並更新 runbook。</li>
+</ul>
+
+<h2>AWS 官方一手來源</h2>
+<ul>
+<li><a href="https://docs.aws.amazon.com/r53recovery/latest/dg/what-is-route53-recovery.html" target="_blank" rel="noopener noreferrer">What is Amazon Application Recovery Controller?</a>（查閱：2026-12-02）</li>
+<li><a href="https://docs.aws.amazon.com/r53recovery/latest/dg/routing-control.html" target="_blank" rel="noopener noreferrer">Routing control in ARC</a>（查閱：2026-12-02）</li>
+<li><a href="https://docs.aws.amazon.com/r53recovery/latest/dg/routing-control-components.html" target="_blank" rel="noopener noreferrer">Routing control components</a>（查閱：2026-12-02）</li>
+<li><a href="https://docs.aws.amazon.com/r53recovery/latest/dg/safety-rules.html" target="_blank" rel="noopener noreferrer">Safety rules for routing control</a>（查閱：2026-12-02）</li>
+<li><a href="https://docs.aws.amazon.com/r53recovery/latest/dg/routing-control.update.html" target="_blank" rel="noopener noreferrer">Updating routing control states</a>（查閱：2026-12-02）</li>
+<li><a href="https://docs.aws.amazon.com/r53recovery/latest/dg/routing-control.ARC.routing-control-best-practices.html" target="_blank" rel="noopener noreferrer">Best practices for routing control</a>（查閱：2026-12-02）</li>
+<li><a href="https://docs.aws.amazon.com/r53recovery/latest/dg/security.html" target="_blank" rel="noopener noreferrer">Security in Amazon Application Recovery Controller</a>（查閱：2026-12-02）</li>
+<li><a href="https://docs.aws.amazon.com/r53recovery/latest/dg/security-iam.html" target="_blank" rel="noopener noreferrer">Identity and access management for ARC</a>（查閱：2026-12-02）</li>
+<li><a href="https://docs.aws.amazon.com/r53recovery/latest/dg/logging-using-cloudtrail.html" target="_blank" rel="noopener noreferrer">Logging ARC API calls with AWS CloudTrail</a>（查閱：2026-12-02）</li>
+<li><a href="https://docs.aws.amazon.com/r53recovery/latest/dg/monitoring-cloudwatch.html" target="_blank" rel="noopener noreferrer">Monitoring ARC with Amazon CloudWatch</a>（查閱：2026-12-02）</li>
+<li><a href="https://aws.amazon.com/application-recovery-controller/pricing/" target="_blank" rel="noopener noreferrer">Amazon Application Recovery Controller pricing</a>（查閱：2026-12-02）</li>
+<li><a href="https://aws.amazon.com/compliance/shared-responsibility-model/" target="_blank" rel="noopener noreferrer">AWS Shared Responsibility Model</a>（查閱：2026-12-02）</li>
+</ul>
+
+<h2>內容說明</h2>
+<p>本文依 2026-12-02 可查閱的 AWS 官方文件整理。ARC 功能、支援 Region、配額、資料平面端點、safety rules、Route 53 整合、IAM permissions 與定價可能調整；正式導入前應以目標帳戶與 Region 的最新文件、Service Quotas、Pricing、概念驗證、資安與法遵審查、game day、受控切換及業務驗收為準。</p>
+</div>
+<nav aria-label="文章導覽" class="mt-10 pt-8 border-t border-white/10 grid sm:grid-cols-2 gap-4"><a class="glass rounded-2xl p-5 block" href="./2026-12-01-aws-fault-injection-service-basics.html" rel="prev"><span class="muted text-sm">← 上一篇文章</span><strong class="block text-white mt-2">AWS Fault Injection Service：用受控故障驗證韌性</strong></a><span aria-disabled="true" class="glass rounded-2xl p-5 block opacity-60 sm:text-right"><span class="muted text-sm">下一篇文章 →</span><strong class="block text-white mt-2">本系列最新文章</strong></span></nav>
+</article></main>
+<footer class="max-w-5xl mx-auto px-4 pb-12 text-center muted"><p>© 2026 Dr. William · AWS 基礎介紹</p></footer>
+</body></html>

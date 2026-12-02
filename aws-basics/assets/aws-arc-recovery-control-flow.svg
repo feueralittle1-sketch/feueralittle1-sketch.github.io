@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 900" role="img" aria-labelledby="title desc">
+  <title id="title">Amazon Application Recovery Controller 多區域復原控制流程示意圖</title>
+  <desc id="desc">從雙區域獨立部署、持續複寫與健康觀測開始，經人工核准與安全規則檢查後更新 routing control，再由 Route 53 或負載平衡路徑將流量切換至復原區域，最後驗證服務、保存證據並演練切回。</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#071426"/><stop offset="1" stop-color="#102c45"/></linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#ff9900"/><stop offset="1" stop-color="#67e8f9"/></linearGradient>
+    <filter id="shadow"><feDropShadow dx="0" dy="12" stdDeviation="12" flood-opacity=".28"/></filter>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#67e8f9"/></marker>
+    <style>.box{fill:#10243c;stroke:#355473;stroke-width:2}.guard{fill:#3a2032;stroke:#fb7185;stroke-width:2}.ok{fill:#12382f;stroke:#34d399;stroke-width:2}.t{fill:#f8fafc;font-family:Inter,'Noto Sans TC',sans-serif}.h{font-size:28px;font-weight:800}.p{font-size:20px}.m{fill:#b9cbe4}.line{stroke:#67e8f9;stroke-width:5;fill:none;marker-end:url(#arrow)}</style>
+  </defs>
+  <rect width="1400" height="900" rx="34" fill="url(#bg)"/>
+  <rect x="48" y="42" width="1304" height="8" rx="4" fill="url(#accent)"/>
+  <text x="70" y="105" class="t h">Amazon Application Recovery Controller：受控多區域切換</text>
+  <text x="70" y="142" class="t p m">示意流程｜資料與容量先就緒，切換權限與安全規則再決定流量方向</text>
+
+  <g filter="url(#shadow)"><rect x="70" y="205" width="350" height="220" rx="28" class="box"/><text x="98" y="255" class="t h">01 雙區域待命</text><text x="98" y="300" class="t p">主要區域：服務流量</text><text x="98" y="338" class="t p">復原區域：容量與設定就緒</text><text x="98" y="376" class="t p m">資料複寫、KMS、秘密與 DNS</text></g>
+  <g filter="url(#shadow)"><rect x="525" y="205" width="350" height="220" rx="28" class="box"/><text x="553" y="255" class="t h">02 健康與決策</text><text x="553" y="300" class="t p">CloudWatch 與業務指標</text><text x="553" y="338" class="t p">確認事件範圍與 RTO／RPO</text><text x="553" y="376" class="t p m">雙人核准、runbook、回退條件</text></g>
+  <g filter="url(#shadow)"><rect x="980" y="205" width="350" height="220" rx="28" class="guard"/><text x="1008" y="255" class="t h">03 安全規則門禁</text><text x="1008" y="300" class="t p">避免雙端同時開啟或關閉</text><text x="1008" y="338" class="t p">限制一次可變更的 controls</text><text x="1008" y="376" class="t p m">最小權限與 break-glass 稽核</text></g>
+  <path class="line" d="M420 315H515"/><path class="line" d="M875 315H970"/>
+
+  <g filter="url(#shadow)"><rect x="980" y="545" width="350" height="220" rx="28" class="box"/><text x="1008" y="595" class="t h">04 更新 routing control</text><text x="1008" y="640" class="t p">高可用資料平面端點</text><text x="1008" y="678" class="t p">叢集、控制面板與狀態</text><text x="1008" y="716" class="t p m">變更記錄進入 CloudTrail</text></g>
+  <g filter="url(#shadow)"><rect x="525" y="545" width="350" height="220" rx="28" class="box"/><text x="553" y="595" class="t h">05 流量移轉</text><text x="553" y="640" class="t p">Route 53／負載平衡路徑</text><text x="553" y="678" class="t p">復原區域承接新流量</text><text x="553" y="716" class="t p m">避免只切 DNS、後端未就緒</text></g>
+  <g filter="url(#shadow)"><rect x="70" y="545" width="350" height="220" rx="28" class="ok"/><text x="98" y="595" class="t h">06 驗證與回復</text><text x="98" y="640" class="t p">交易、資料、容量與告警</text><text x="98" y="678" class="t p">保存證據並修正 runbook</text><text x="98" y="716" class="t p m">受控 failback 與定期演練</text></g>
+  <path class="line" d="M1155 425V535"/><path class="line" d="M980 655H885"/><path class="line" d="M525 655H430"/>
+  <text x="70" y="845" class="t p m">共同責任：ARC 控制流量方向；應用容量、資料一致性、身分、金鑰、秘密、備份、觀測與業務驗收仍由客戶設計及驗證。</text>
+</svg>
