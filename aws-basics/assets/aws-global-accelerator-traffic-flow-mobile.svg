@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="1420" viewBox="0 0 390 1420" role="img" aria-labelledby="title desc">
+  <title id="title">AWS Global Accelerator 手機版全球流量流程</title>
+  <desc id="desc">示意使用者經固定 Anycast IP、監聽器與健康路由，送往主要或復原區域，並套用身分、網路、加密、觀測與復原控制。</desc>
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#071426"/><stop offset="1" stop-color="#102a49"/></linearGradient><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#7dd3fc"/></marker><style>.h{font:800 24px Inter,'Noto Sans TC',sans-serif;fill:#fff}.s{font:600 14px Inter,'Noto Sans TC',sans-serif;fill:#bfd0e8}.k{font:800 18px Inter,'Noto Sans TC',sans-serif;fill:#fff}.n{font:500 14px Inter,'Noto Sans TC',sans-serif;fill:#bed0e8}.x{font:600 12px Inter,'Noto Sans TC',sans-serif;fill:#9fb5d3}.b{fill:#10243d;stroke:#365b80;stroke-width:2}.c{fill:#18304c;stroke:#ffb454;stroke-width:2}.o{fill:#123b35;stroke:#55e6b5;stroke-width:2}.w{fill:#3a2631;stroke:#fb7185;stroke-width:2}.l{fill:none;stroke:#7dd3fc;stroke-width:3;marker-end:url(#a)}</style></defs>
+  <rect width="390" height="1420" rx="24" fill="url(#bg)"/>
+  <text x="24" y="48" class="h">示意｜Global Accelerator</text><text x="24" y="75" class="s">固定入口到跨區端點的安全流量流程</text>
+  <g><rect x="40" y="115" width="310" height="105" rx="20" class="b"/><text x="195" y="157" text-anchor="middle" class="k">全球使用者</text><text x="195" y="188" text-anchor="middle" class="n">TCP / UDP 連線</text></g>
+  <path d="M195 220V265" class="l"/>
+  <g><rect x="40" y="270" width="310" height="120" rx="20" class="c"/><text x="195" y="313" text-anchor="middle" class="k">固定 Anycast IP</text><text x="195" y="344" text-anchor="middle" class="n">就近進入 AWS 全球網路</text><text x="195" y="370" text-anchor="middle" class="x">入口在 Accelerator 刪除前保持固定</text></g>
+  <path d="M195 390V435" class="l"/>
+  <g><rect x="40" y="440" width="310" height="120" rx="20" class="c"/><text x="195" y="483" text-anchor="middle" class="k">Listener</text><text x="195" y="514" text-anchor="middle" class="n">連接埠、TCP / UDP、client affinity</text><text x="195" y="540" text-anchor="middle" class="x">公開入口不等於公開所有後端</text></g>
+  <path d="M195 560V605" class="l"/>
+  <g><rect x="40" y="610" width="310" height="135" rx="20" class="o"/><text x="195" y="653" text-anchor="middle" class="k">健康與流量決策</text><text x="195" y="685" text-anchor="middle" class="n">位置 × 健康 × traffic dial</text><text x="195" y="712" text-anchor="middle" class="x">endpoint weight／健康檢查／新連線</text></g>
+  <path d="M195 745V790" class="l"/>
+  <g><rect x="24" y="795" width="342" height="155" rx="20" class="b"/><text x="195" y="838" text-anchor="middle" class="k">主要區域 endpoint group</text><text x="195" y="871" text-anchor="middle" class="n">ALB / NLB / EC2 / Elastic IP</text><text x="195" y="902" text-anchor="middle" class="x">健康、容量、版本、網路與資料驗證</text><text x="195" y="927" text-anchor="middle" class="x">可用時承接正常流量</text></g>
+  <path d="M195 950V995" class="l"/>
+  <g><rect x="24" y="1000" width="342" height="155" rx="20" class="b"/><text x="195" y="1043" text-anchor="middle" class="k">復原區域 endpoint group</text><text x="195" y="1076" text-anchor="middle" class="n">獨立容量、資料、金鑰與依賴</text><text x="195" y="1107" text-anchor="middle" class="x">traffic dial 控制區域流量比例</text><text x="195" y="1132" text-anchor="middle" class="x">定期演練切換與回退</text></g>
+  <path d="M195 1155V1200" class="l"/>
+  <g><rect x="20" y="1205" width="350" height="175" rx="20" class="w"/><text x="195" y="1245" text-anchor="middle" class="k">必要安全與復原控制</text><text x="195" y="1277" text-anchor="middle" class="n">IAM 最小權限、MFA、短期憑證</text><text x="195" y="1304" text-anchor="middle" class="n">SG / WAF / KMS / Secrets Manager</text><text x="195" y="1331" text-anchor="middle" class="n">CloudTrail / CloudWatch / Flow Logs</text><text x="195" y="1358" text-anchor="middle" class="x">備份、跨區還原、資料一致性與回退</text></g>
+</svg>

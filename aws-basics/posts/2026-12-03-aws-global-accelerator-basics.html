@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AWS 基礎介紹｜AWS Global Accelerator：固定全球入口與跨區流量治理</title>
+  <meta name="description" content="理解 AWS Global Accelerator 的固定 Anycast IP、listener、endpoint group、健康檢查、traffic dial、成本、安全控制與共同責任。" />
+  <link rel="canonical" href="https://www.2gwine.com/aws-basics/posts/2026-12-03-aws-global-accelerator-basics.html" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="AWS Global Accelerator：固定全球入口與跨區流量治理" />
+  <meta property="og:description" content="從固定 Anycast IP 與 AWS 全球網路，走到健康端點選擇、跨區流量控制、資安邊界與復原演練。" />
+  <meta property="og:url" content="https://www.2gwine.com/aws-basics/posts/2026-12-03-aws-global-accelerator-basics.html" />
+  <meta property="og:image" content="https://www.2gwine.com/aws-basics/assets/aws-global-accelerator-traffic-flow.svg" />
+  <meta property="article:published_time" content="2026-12-03T21:30:00+08:00" />
+  <meta property="article:author" content="Dr. William" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="AWS Global Accelerator：固定全球入口與跨區流量治理" />
+  <meta name="twitter:description" content="掌握 Global Accelerator 的固定入口、健康路由、traffic dial、端點安全、監控與責任邊界。" />
+  <meta name="twitter:image" content="https://www.2gwine.com/aws-basics/assets/aws-global-accelerator-traffic-flow.svg" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>body{margin:0;color:#e6eefc;background:radial-gradient(circle at 15% 5%,rgba(255,153,0,.11),transparent 24%),linear-gradient(180deg,#07111f,#0b1730 42%,#050c18);font-family:"Inter","Noto Sans TC",system-ui,sans-serif;overflow-x:hidden}.glass{background:rgba(13,26,46,.76);border:1px solid rgba(255,255,255,.09);box-shadow:0 16px 60px rgba(0,0,0,.25);backdrop-filter:blur(20px)}.prose p,.prose li{color:#c6d4eb;line-height:1.9}.prose h2{font-size:1.75rem;line-height:1.3;margin-top:2.4rem;margin-bottom:1rem;color:#fff;font-weight:800}.prose h3{font-size:1.2rem;margin-top:1.6rem;margin-bottom:.7rem;color:#ffcb8a;font-weight:800}.prose ul,.prose ol{padding-left:1.4rem}.prose ul{list-style:disc}.prose ol{list-style:decimal}.prose strong{color:#fff}.muted{color:#a8bad8}.chip{border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.05)}a{color:#8fe8ff;overflow-wrap:anywhere}.diagram{background:#081426;border:1px solid rgba(255,255,255,.1)}.diagram img{max-height:1420px;object-fit:contain}.warning{border-left:4px solid #fb7185;background:rgba(251,113,133,.09)}code{overflow-wrap:anywhere}@media(max-width:640px){.prose h2{font-size:1.45rem}.diagram{padding:.35rem!important}.diagram img{max-height:none}}</style>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"AWS Global Accelerator：固定全球入口與跨區流量治理","description":"理解 AWS Global Accelerator 的固定 Anycast IP、listener、endpoint group、健康檢查、traffic dial、成本、安全控制與共同責任。","datePublished":"2026-12-03T21:30:00+08:00","dateModified":"2026-12-03T21:30:00+08:00","inLanguage":"zh-Hant","author":{"@type":"Person","name":"Dr. William"},"publisher":{"@type":"Person","name":"Dr. William"},"mainEntityOfPage":"https://www.2gwine.com/aws-basics/posts/2026-12-03-aws-global-accelerator-basics.html","image":"https://www.2gwine.com/aws-basics/assets/aws-global-accelerator-traffic-flow.svg","isPartOf":{"@type":"CollectionPage","name":"AWS 基礎介紹","url":"https://www.2gwine.com/aws-basics/"}}</script>
+  <link rel="prev" href="./2026-12-02-amazon-application-recovery-controller-basics.html" />
+</head>
+<body>
+<header class="max-w-5xl mx-auto px-4 pt-6"><nav aria-label="主要導覽" class="glass rounded-2xl px-5 py-4 flex flex-wrap justify-between gap-3"><a class="font-bold text-white no-underline" href="../../index.html">Dr. William</a><a href="../index.html">AWS 基礎介紹</a></nav></header>
+<main class="max-w-5xl mx-auto px-4 py-10"><article class="glass rounded-3xl p-5 sm:p-8 md:p-12">
+<div class="flex flex-wrap gap-2 mb-5"><span class="chip rounded-full px-3 py-1 text-sm">AWS 基礎介紹</span><span class="chip rounded-full px-3 py-1 text-sm">全球網路</span><span class="chip rounded-full px-3 py-1 text-sm">2026-12-03</span></div>
+<h1 class="text-4xl md:text-6xl font-black leading-tight my-5">AWS Global Accelerator：固定全球入口與跨區流量治理</h1>
+<p class="text-xl leading-9 muted">AWS Global Accelerator 以固定 Anycast IP 提供全球入口，讓 TCP 或 UDP 流量就近進入 AWS 全球網路，再依使用者位置、端點健康與流量設定送往適合的區域端點。它能減少以 DNS 變更處理跨區切換的依賴，但不會替代應用部署、資料複寫、容量管理、端點防護、交易一致性或災難復原演練。</p>
+<p class="mt-5 muted">作者：Dr. William｜查閱與發布：2026-12-03</p>
+<div class="prose max-w-none mt-10">
+<div class="warning rounded-2xl p-5"><strong>入口與復原邊界提醒：</strong>Global Accelerator 是全球網路入口與流量導向服務，不是 Web Application Firewall、資料庫複寫或完整災難復原方案。即使流量已轉往健康端點，若復原區域沒有足夠容量、正確秘密與金鑰、同步資料、可用外部依賴及業務驗收，服務仍可能失敗或產生資料錯誤。</div>
+
+<h2>服務定位</h2>
+<p><strong>AWS Global Accelerator</strong> 是 AWS 全球網路服務。標準 accelerator 會提供固定 Anycast IP，使用者流量從鄰近的 AWS edge location 進入 AWS 全球網路，再送往設定於一個或多個 AWS Regions 的健康 endpoint。常見 endpoint 包括 Application Load Balancer、Network Load Balancer、EC2 instance 與 Elastic IP address。</p>
+<p>Global Accelerator 適合需要固定全球入口、跨區健康導向、低延遲骨幹傳輸或快速調整區域流量比例的應用。它不等同於內容快取；靜態與動態內容快取通常由 CloudFront 處理。它也不會自動建立第二區域、不會複寫資料、不會判斷交易是否一致，更不會替客戶決定事故時何時切換。</p>
+
+<h2>核心概念</h2>
+<div class="grid md:grid-cols-2 gap-4">
+<section class="chip rounded-2xl p-5"><h3 class="mt-0">入口與流量元件</h3><ul>
+<li><strong>Accelerator：</strong>全球入口資源；標準 accelerator 依健康、位置與設定把連線送往 endpoint。</li>
+<li><strong>Static Anycast IP：</strong>由 AWS 全球邊緣宣告的固定 IP，accelerator 存續期間維持不變，便於用戶端 allowlist 與固定入口設計。</li>
+<li><strong>Listener：</strong>定義接收的連接埠或連接埠範圍，以及 TCP、UDP 或兩者。</li>
+<li><strong>Endpoint group：</strong>對應特定 AWS Region，可設定 health check、traffic dial 與區域端點集合。</li>
+<li><strong>Endpoint：</strong>實際接收流量的 ALB、NLB、EC2 或 Elastic IP；支援能力依端點類型與 Region 而異。</li>
+</ul></section>
+<section class="chip rounded-2xl p-5"><h3 class="mt-0">健康與路由控制</h3><ul>
+<li><strong>Health check：</strong>Global Accelerator 持續判斷 endpoint 是否可用；負載平衡端點可沿用其健康判斷，其他端點依設定的協定、連接埠與路徑檢查。</li>
+<li><strong>Traffic dial：</strong>控制一個 endpoint group 接收的新連線比例，可用於維護、漸進導流或跨區切換。</li>
+<li><strong>Endpoint weight：</strong>在同一 endpoint group 內調整各 endpoint 的相對流量比例，不等同容量保證。</li>
+<li><strong>Client affinity：</strong>可在適用的無狀態或有狀態應用中控制來源連線黏著；使用前要理解 NAT 與來源 IP 聚合影響。</li>
+<li><strong>Network zone：</strong>固定 IP 來自獨立網路區域；用戶端與防火牆應允許完整的 accelerator IP 集合，避免單一 IP 失效時無法連線。</li>
+</ul></section>
+</div>
+
+<h2>適合與不適合的使用情境</h2>
+<h3>適合的情境</h3><ul>
+<li>全球 TCP／UDP 應用需要固定公開 IP，且用戶端、合作夥伴或企業防火牆使用 IP allowlist。</li>
+<li>多區域應用希望依端點健康與使用者位置導流，而不是只等待 DNS TTL 與快取收斂。</li>
+<li>遊戲、即時互動、語音、金融交易入口或 API 需要讓流量較早進入 AWS 全球骨幹。</li>
+<li>需要以 traffic dial 漸進導入新區域、進行維護或在演練中受控降低某區流量。</li>
+<li>希望保留固定前門，同時更換後端 load balancer、instance 或區域架構。</li>
+</ul>
+<h3>不適合或不能單獨完成</h3><ul>
+<li>主要需求是快取網站靜態內容、邊緣運算或 HTTP 層內容分發；這類需求通常優先評估 CloudFront。</li>
+<li>只有單一區域、單一資料庫或未建立可承接負載的復原環境，卻期待自動取得跨區容錯。</li>
+<li>應用依賴來源 IP、黏著工作階段或防火牆規則，但未驗證 client IP preservation 與端點類型行為。</li>
+<li>希望 Global Accelerator 自動複寫 KMS key、Secrets Manager secret、Parameter Store 參數、憑證或資料。</li>
+<li>未定義所有 endpoint 不健康時的處置、回退條件與業務驗收，只把健康檢查當成完整可用性證明。</li>
+</ul>
+
+<h2>示意故事案例：全球預約平台的固定入口與跨區切換</h2>
+<p><strong>以下為示意案例，不代表特定企業或正式部署。</strong> 一個國際預約平台在兩個 AWS Regions 部署相同版本的 API。每個區域都有 ALB、跨可用區應用服務、資料庫讀寫策略、KMS 設定、Secrets Manager 機密、CloudWatch 告警與 WAF 規則。平台建立標準 Global Accelerator，以固定 Anycast IP 作為行動 App 與合作夥伴 API 的入口，避免每次切換都要求對方更新 allowlist。</p>
+<p>正常狀態下，主要區域接收大部分流量，復原區域保留可承接尖峰的容量並持續處理合成交易。團隊用 endpoint group traffic dial 控制區域比例，用 endpoint weight 執行小範圍版本驗證。所有維運人員經 IAM Identity Center、MFA 與短期角色操作；CloudTrail 記錄 accelerator 設定變更，CloudWatch 同時監看網路與業務指標。</p>
+<p>主要區域發生連線錯誤時，技術健康檢查先停止把新連線送往失敗 endpoint。事故指揮者再確認資料複寫延遲、付款冪等、秘密、KMS、容量與第三方服務後，將主要區域 traffic dial 降低並提高復原區域流量。切換完成後驗證登入、查詢、預約、付款、取消與通知；若交易一致性或容量未達門檻，依 runbook 回退，而不是只看端點顯示健康。</p>
+
+<figure class="diagram rounded-2xl p-3 sm:p-5 my-7"><picture><source media="(max-width: 640px)" srcset="../assets/aws-global-accelerator-traffic-flow-mobile.svg" /><img class="w-full h-auto mx-auto" loading="lazy" src="../assets/aws-global-accelerator-traffic-flow.svg" alt="示意：AWS Global Accelerator 從全球使用者、固定 Anycast IP、listener、健康與流量決策，導向主要與復原區域端點並套用安全控制的流程" /></picture><figcaption class="muted text-sm mt-3 px-2 pb-2">原創示意圖：Global Accelerator 提供固定全球入口與健康導向；端點容量、資料、身分、網路、加密、觀測與跨區復原仍須由架構與演練證明。</figcaption></figure>
+
+<h2>建置或運作流程</h2>
+<ol>
+<li>定義使用者地理分布、協定、連接埠、延遲目標、固定 IP 需求、RTO、RPO 與業務驗收條件。</li>
+<li>在至少兩個 Availability Zones 或 Regions 建立符合目標的應用端點，先完成容量、版本與依賴測試。</li>
+<li>設計資料主從、複寫、停寫、衝突處理、備份與跨區還原流程，不以流量切換取代資料仲裁。</li>
+<li>建立標準 accelerator，記錄其固定 IP 與 DNS 名稱；讓用戶端與網路控制允許完整 IP 集合。</li>
+<li>建立 listener，限制實際需要的 TCP／UDP 連接埠；不因入口集中而開放不必要的服務。</li>
+<li>為每個 Region 建立 endpoint group，設定 health check 協定、連接埠、路徑、間隔與合理門檻。</li>
+<li>加入 ALB、NLB、EC2 或 Elastic IP endpoint，確認支援能力、client IP preservation 與 Security Group 行為。</li>
+<li>先以低流量或隔離測試驗證 endpoint weight，再設定正常狀態的區域 traffic dial。</li>
+<li>若應用需要工作階段黏著，評估 client affinity 與 NAT 使用者共享來源 IP 的影響；能無狀態化時優先無狀態化。</li>
+<li>將 ALB 後端限制為只接受必要來源；依架構使用 Security Group、NACL、AWS WAF、Shield 與 TLS 保護入口。</li>
+<li>對 accelerator、listener、endpoint group 與 endpoint 設定最小權限；人員使用 MFA 與短期憑證，不配置公開文件中的長期金鑰。</li>
+<li>以 KMS 加密資料與日誌，秘密放在 Secrets Manager 或 Parameter Store，建立跨區複寫或受控重建程序。</li>
+<li>啟用 CloudTrail、CloudWatch、負載平衡存取日誌與 VPC Flow Logs，建立設定變更、健康異常與業務錯誤告警。</li>
+<li>測試 endpoint unhealthy、整區隔離、單一 accelerator IP 不可達、所有 endpoint 不健康與流量回復情境。</li>
+<li>在 game day 中調整 traffic dial，量測新連線收斂、長連線處理、資料一致性、使用者錯誤與回退時間。</li>
+<li>架構、連接埠、端點、區域、DNS、憑證、資料庫、KMS 或 IAM 變更後重新執行完整驗證。</li>
+</ol>
+
+<h2>成本、可用性與維運考量</h2>
+<p>Global Accelerator 成本通常包含 accelerator 固定小時費與資料傳輸相關費用；endpoint、負載平衡、運算、跨區資料複寫、CloudWatch、CloudTrail、WAF、KMS、備份及網路出口另行計費。實際價格受來源、目的 Region、流量方向與服務組合影響，應以查閱當日 AWS Pricing 頁與目標帳戶的使用模型估算。</p>
+<p>固定 Anycast IP 可降低入口變動與 DNS 切換等待，但端到端可用性仍受用戶端網路、AWS edge、listener、endpoint group、負載平衡、應用、資料、金鑰、秘密與第三方依賴影響。Global Accelerator 健康路由主要影響新連線；長時間存續的 TCP 或 UDP 工作階段如何中斷與重連，必須由用戶端和應用自行處理。</p>
+<p>維運上要避免把 traffic dial 當成容量控制器。調高流量前應確認目標區域配額、連線數、運算、資料庫、快取、佇列、NAT、外部 API 與支援人力。端點權重、健康門檻、client affinity 與來源 IP 保留設定都應納入基準與變更審查。</p>
+
+<h2>Global Accelerator 特有資安風險與控制</h2>
+<ul>
+<li><strong>固定入口被誤認為完整防護：</strong>Global Accelerator 不取代 WAF、端點 Security Group、應用驗證與 DDoS 韌性設計；ALB 的 HTTP 層防護仍應配置 AWS WAF，並評估 Shield Advanced 的業務需求。</li>
+<li><strong>後端可被直接繞過：</strong>若 endpoint 另有公開 DNS 或 IP，攻擊者可能不經 accelerator 直連。應限制後端來源、移除不必要公開入口，並測試合法健康檢查與維運路徑。</li>
+<li><strong>來源 IP 行為誤判：</strong>不同 endpoint 類型與設定對 client IP preservation 的支援不同；Security Group、WAF、稽核與 rate limiting 不得假設永遠取得原始來源 IP。</li>
+<li><strong>只允許單一固定 IP：</strong>accelerator IP 位於獨立網路區域；用戶端 allowlist、DNS 與監控應涵蓋完整 IP 集合，並測試單一 IP 不可達。</li>
+<li><strong>健康檢查過淺：</strong>只檢查 TCP 連線可能把資料庫、秘密或付款失效的 endpoint 判為健康。應加入合成交易與業務指標，但避免健康檢查執行有副作用的寫入。</li>
+<li><strong>所有 endpoint 不健康時的意外路由：</strong>事先理解並測試 fail-open 類型的路由行為，讓應用回傳可控錯誤，不把未準備的端點暴露給正式流量。</li>
+<li><strong>Traffic dial 或 weight 誤操作：</strong>將建立資源、修改流量、刪除 accelerator 與稽核權限分離；高風險變更使用核准、變更窗口與即時告警。</li>
+<li><strong>Listener 開放範圍過大：</strong>只開放業務需要的協定與連接埠，端點端再以 Security Group、NACL 與主機防火牆縮小範圍。</li>
+<li><strong>長期憑證與緊急權限：</strong>維運使用 IAM Identity Center、MFA 與短期憑證；break-glass 角色限時啟用、強制記錄並事後覆核。</li>
+<li><strong>秘密或金鑰只存在主要區域：</strong>以 KMS、Secrets Manager 或 Parameter Store 設計跨區可用方式；不得把 credential、Access Key、Secret Key、Token、密碼或 cookie 寫入程式碼、圖解、runbook 或日誌。</li>
+<li><strong>網路與應用觀測分離：</strong>CloudWatch 應同時監看 accelerator 流量、endpoint 健康、負載平衡、應用延遲、錯誤率與業務交易；CloudTrail 記錄設定變更。</li>
+<li><strong>端點變更未同步安全政策：</strong>新增 Region 或 endpoint 時，同步部署 WAF、Security Group、TLS、KMS、秘密、日誌、備份與事件回應，不把待命區域視為低風險環境。</li>
+<li><strong>復原區資料不足：</strong>以 AWS Backup、原生快照與跨區副本建立復原點，定期驗證還原、版本、權限、金鑰與資料完整性。</li>
+</ul>
+
+<h2>共同責任邊界</h2>
+<p>AWS 負責 Global Accelerator 受管服務、邊緣節點、Anycast 宣告、AWS 全球網路與底層基礎設施的安全，並提供 accelerator、listener、endpoint group、健康檢查與路由控制能力。AWS 不替客戶設計應用權限、不判斷交易是否正確、不建立復原區域，也不保證客戶的資料、端點與第三方依賴在切換後可用。</p>
+<p>客戶負責 endpoint 架構與容量、IAM 最小權限、MFA／短期憑證、網路隔離、公開存取、Security Group、WAF／Shield、TLS、KMS、Secrets Manager／Parameter Store、CloudTrail／CloudWatch、資料備份與跨區復原、client IP 行為、健康檢查深度、traffic dial、變更審查、事件 runbook、業務驗收與回退。電信、SaaS、付款與終端用戶端仍有各自責任邊界。</p>
+
+<h2>建置與驗證可執行檢查清單</h2>
+<ul>
+<li>□ 使用者區域、TCP／UDP、連接埠、延遲、固定 IP、RTO 與 RPO 已定義。</li>
+<li>□ 主要與復原端點具備獨立容量、版本、資料、網路與外部依賴。</li>
+<li>□ Accelerator 的完整固定 IP 集合已加入合法 allowlist，並測試單一 IP 不可達。</li>
+<li>□ Listener 只開放必要協定與連接埠，端點端仍有最小網路規則。</li>
+<li>□ 每個 endpoint group 的 Region、health check、traffic dial 與責任人清楚。</li>
+<li>□ Endpoint 類型、client IP preservation、Security Group 與直接存取路徑已驗證。</li>
+<li>□ Health check 不只確認連線，另有無副作用的合成交易與業務指標。</li>
+<li>□ 所有 endpoint 不健康時的實際路由與應用錯誤處理已測試。</li>
+<li>□ Endpoint weight 與 traffic dial 的變更有核准、監控、停止與回退門檻。</li>
+<li>□ 長連線中斷、重連、重試、冪等與 client affinity 行為已測試。</li>
+<li>□ 後端無不必要公開入口，或已限制只能接受核准來源與協定。</li>
+<li>□ ALB 的 AWS WAF、Shield、TLS 與應用層防護已依風險配置。</li>
+<li>□ 維運人員使用 IAM Identity Center、MFA、短期憑證與最小權限。</li>
+<li>□ 建立、修改流量、刪除與稽核權限已分離，高風險操作有告警。</li>
+<li>□ KMS、Secrets Manager／Parameter Store 在復原區域可用且權限正確。</li>
+<li>□ CloudTrail、CloudWatch、負載平衡日誌與 VPC Flow Logs 已集中保存。</li>
+<li>□ AWS Backup、快照與跨區副本已完成實際還原及資料驗證。</li>
+<li>□ Game day 已量測偵測、決策、新連線收斂、資料驗收與回退時間。</li>
+<li>□ 程式碼、公開頁、圖解、日誌與 runbook 沒有 credential、Access Key、Secret Key、Token、密碼或 cookie 值。</li>
+<li>□ 每次新增 Region、endpoint、port、KMS、資料庫或 IAM 變更後都重新驗證。</li>
+</ul>
+
+<h2>AWS 官方一手來源</h2>
+<ul>
+<li><a href="https://docs.aws.amazon.com/global-accelerator/latest/dg/introduction-how-it-works.html" target="_blank" rel="noopener noreferrer">How AWS Global Accelerator works</a>（查閱：2026-12-03）</li>
+<li><a href="https://docs.aws.amazon.com/global-accelerator/latest/dg/about-accelerators.html" target="_blank" rel="noopener noreferrer">Standard accelerators in AWS Global Accelerator</a>（查閱：2026-12-03）</li>
+<li><a href="https://docs.aws.amazon.com/global-accelerator/latest/dg/about-listeners.html" target="_blank" rel="noopener noreferrer">Listeners for standard accelerators</a>（查閱：2026-12-03）</li>
+<li><a href="https://docs.aws.amazon.com/global-accelerator/latest/dg/about-endpoint-groups.html" target="_blank" rel="noopener noreferrer">Endpoint groups for standard accelerators</a>（查閱：2026-12-03）</li>
+<li><a href="https://docs.aws.amazon.com/global-accelerator/latest/dg/about-endpoints.html" target="_blank" rel="noopener noreferrer">Endpoints for standard accelerators</a>（查閱：2026-12-03）</li>
+<li><a href="https://docs.aws.amazon.com/global-accelerator/latest/dg/introduction-benefits-of-migrating.html" target="_blank" rel="noopener noreferrer">Benefits of using AWS Global Accelerator</a>（查閱：2026-12-03）</li>
+<li><a href="https://docs.aws.amazon.com/global-accelerator/latest/dg/introduction-components.html" target="_blank" rel="noopener noreferrer">AWS Global Accelerator components</a>（查閱：2026-12-03）</li>
+<li><a href="https://docs.aws.amazon.com/global-accelerator/latest/dg/security.html" target="_blank" rel="noopener noreferrer">Security in AWS Global Accelerator</a>（查閱：2026-12-03）</li>
+<li><a href="https://docs.aws.amazon.com/global-accelerator/latest/dg/security_iam_service-with-iam.html" target="_blank" rel="noopener noreferrer">How AWS Global Accelerator works with IAM</a>（查閱：2026-12-03）</li>
+<li><a href="https://docs.aws.amazon.com/global-accelerator/latest/dg/monitoring-global-accelerator.html" target="_blank" rel="noopener noreferrer">Monitoring AWS Global Accelerator</a>（查閱：2026-12-03）</li>
+<li><a href="https://docs.aws.amazon.com/global-accelerator/latest/dg/logging-using-cloudtrail.html" target="_blank" rel="noopener noreferrer">Logging AWS Global Accelerator API calls with CloudTrail</a>（查閱：2026-12-03）</li>
+<li><a href="https://aws.amazon.com/global-accelerator/pricing/" target="_blank" rel="noopener noreferrer">AWS Global Accelerator pricing</a>（查閱：2026-12-03）</li>
+<li><a href="https://aws.amazon.com/compliance/shared-responsibility-model/" target="_blank" rel="noopener noreferrer">AWS Shared Responsibility Model</a>（查閱：2026-12-03）</li>
+</ul>
+
+<h2>內容說明</h2>
+<p>本文依 2026-12-03 可查閱的 AWS 官方文件整理。Global Accelerator 支援的 endpoint、IP address type、Region、client IP preservation、health check、配額、DDoS 防護整合與定價可能調整；正式導入前應以目標帳戶與 Region 的最新文件、Service Quotas、Pricing、概念驗證、資安與法遵審查、game day、受控切換及業務驗收為準。</p>
+</div>
+<nav aria-label="文章導覽" class="mt-10 pt-8 border-t border-white/10 grid sm:grid-cols-2 gap-4"><a class="glass rounded-2xl p-5 block" href="./2026-12-02-amazon-application-recovery-controller-basics.html" rel="prev"><span class="muted text-sm">← 上一篇文章</span><strong class="block text-white mt-2">Amazon Application Recovery Controller：受控多區域切換</strong></a><span aria-disabled="true" class="glass rounded-2xl p-5 block opacity-60 sm:text-right"><span class="muted text-sm">下一篇文章 →</span><strong class="block text-white mt-2">本系列最新文章</strong></span></nav>
+</article></main>
+<footer class="max-w-5xl mx-auto px-4 pb-12 text-center muted"><p>© 2026 Dr. William · AWS 基礎介紹</p></footer>
+</body></html>
