@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AWS 基礎介紹｜Amazon VPC Lattice：服務網路、身分授權與東西向連線治理</title>
+  <meta name="description" content="理解 Amazon VPC Lattice 的 service network、service、target group、resource configuration、IAM 授權、成本、可用性、安全控制與共同責任。" />
+  <link rel="canonical" href="https://www.2gwine.com/aws-basics/posts/2026-12-04-amazon-vpc-lattice-basics.html" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="Amazon VPC Lattice：服務網路、身分授權與東西向連線治理" />
+  <meta property="og:description" content="從服務網路與資源組態，走到 IAM 身分授權、網路隔離、觀測、成本與復原邊界。" />
+  <meta property="og:url" content="https://www.2gwine.com/aws-basics/posts/2026-12-04-amazon-vpc-lattice-basics.html" />
+  <meta property="og:image" content="https://www.2gwine.com/aws-basics/assets/amazon-vpc-lattice-service-network-flow.svg" />
+  <meta property="article:published_time" content="2026-12-04T21:30:00+08:00" />
+  <meta property="article:author" content="Dr. William" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Amazon VPC Lattice：服務網路、身分授權與東西向連線治理" />
+  <meta name="twitter:description" content="掌握 VPC Lattice 的服務網路、目標群組、資源閘道、IAM 授權、監控與責任邊界。" />
+  <meta name="twitter:image" content="https://www.2gwine.com/aws-basics/assets/amazon-vpc-lattice-service-network-flow.svg" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>body{margin:0;color:#e6eefc;background:radial-gradient(circle at 15% 5%,rgba(255,153,0,.11),transparent 24%),linear-gradient(180deg,#07111f,#0b1730 42%,#050c18);font-family:"Inter","Noto Sans TC",system-ui,sans-serif;overflow-x:hidden}.glass{background:rgba(13,26,46,.76);border:1px solid rgba(255,255,255,.09);box-shadow:0 16px 60px rgba(0,0,0,.25);backdrop-filter:blur(20px)}.prose p,.prose li{color:#c6d4eb;line-height:1.9}.prose h2{font-size:1.75rem;line-height:1.3;margin-top:2.4rem;margin-bottom:1rem;color:#fff;font-weight:800}.prose h3{font-size:1.2rem;margin-top:1.6rem;margin-bottom:.7rem;color:#ffcb8a;font-weight:800}.prose ul,.prose ol{padding-left:1.4rem}.prose ul{list-style:disc}.prose ol{list-style:decimal}.prose strong{color:#fff}.muted{color:#a8bad8}.chip{border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.05)}a{color:#8fe8ff;overflow-wrap:anywhere}.diagram{background:#081426;border:1px solid rgba(255,255,255,.1)}.diagram img{max-height:1420px;object-fit:contain}.warning{border-left:4px solid #fb7185;background:rgba(251,113,133,.09)}code{overflow-wrap:anywhere}@media(max-width:640px){.prose h2{font-size:1.45rem}.diagram{padding:.35rem!important}.diagram img{max-height:none}}</style>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Amazon VPC Lattice：服務網路、身分授權與東西向連線治理","description":"理解 Amazon VPC Lattice 的 service network、service、target group、resource configuration、IAM 授權、成本、可用性、安全控制與共同責任。","datePublished":"2026-12-04T21:30:00+08:00","dateModified":"2026-12-04T21:30:00+08:00","inLanguage":"zh-Hant","author":{"@type":"Person","name":"Dr. William"},"publisher":{"@type":"Person","name":"Dr. William"},"mainEntityOfPage":"https://www.2gwine.com/aws-basics/posts/2026-12-04-amazon-vpc-lattice-basics.html","image":"https://www.2gwine.com/aws-basics/assets/amazon-vpc-lattice-service-network-flow.svg","isPartOf":{"@type":"CollectionPage","name":"AWS 基礎介紹","url":"https://www.2gwine.com/aws-basics/"}}</script>
+
+  <link rel="prev" href="./2026-12-03-aws-global-accelerator-basics.html" />
+</head>
+<body>
+<header class="max-w-5xl mx-auto px-4 pt-6"><nav aria-label="主要導覽" class="glass rounded-2xl px-5 py-4 flex flex-wrap justify-between gap-3"><a class="font-bold text-white no-underline" href="../../index.html">Dr. William</a><a href="../index.html">AWS 基礎介紹</a></nav></header>
+<main class="max-w-5xl mx-auto px-4 py-10"><article class="glass rounded-3xl p-5 sm:p-8 md:p-12">
+<div class="flex flex-wrap gap-2 mb-5"><span class="chip rounded-full px-3 py-1 text-sm">AWS 基礎介紹</span><span class="chip rounded-full px-3 py-1 text-sm">應用網路</span><span class="chip rounded-full px-3 py-1 text-sm">2026-12-04</span></div>
+<h1 class="text-4xl md:text-6xl font-black leading-tight my-5">Amazon VPC Lattice：服務網路、身分授權與東西向連線治理</h1>
+<p class="text-xl leading-9 muted">Amazon VPC Lattice 是受管應用網路服務，以 service network 將跨 VPC、跨帳號的服務與資源整理成可治理的連線邊界，並結合 IAM 授權、服務層路由與存取日誌。它能降低每對 VPC 建立點對點網路關係的複雜度，但不會自動完成應用身分設計、資料分類、秘密管理、跨區復原或所有網路防護。</p>
+<p class="mt-5 muted">作者：Dr. William｜查閱與發布：2026-12-04</p>
+<div class="prose max-w-none mt-10">
+<div class="warning rounded-2xl p-5"><strong>授權與連線邊界提醒：</strong>能透過 VPC Lattice 找到服務，不等於呼叫者已獲授權，也不代表後端沒有其他可繞過的入口。服務網路關聯、IAM auth policy、Security Group、應用驗證與後端公開面必須一起審查。</div>
+
+<h2>服務定位</h2>
+<p><strong>Amazon VPC Lattice</strong> 用來建立應用層服務網路。生產者可以把 HTTP、HTTPS 或適用協定的服務註冊為 VPC Lattice service，以 listener、rule 與 target group 導向 EC2、IP、Lambda、ALB 或其他支援目標；消費者 VPC 與 service network 關聯後，可透過受管 DNS 名稱連線。</p>
+<p>VPC Lattice 也支援以 resource configuration 將資料庫、叢集、網域名稱或 IP 型資源放入 resource gateway 後分享給其他 VPC 與帳號。其重點是把「誰能連到哪個服務或資源」從大量點對點網路連線，提升為服務網路、身分政策、資源政策與可觀測性治理。</p>
+
+<h2>核心概念</h2>
+<div class="grid md:grid-cols-2 gap-4">
+<section class="chip rounded-2xl p-5"><h3 class="mt-0">服務網路元件</h3><ul>
+<li><strong>Service network：</strong>服務、資源與消費者 VPC 的邏輯邊界，可跨帳號分享並套用 auth policy。</li>
+<li><strong>Service：</strong>具有 DNS 名稱、listener 與 routing rule 的應用入口，可與一個或多個 service network 關聯。</li>
+<li><strong>Listener／rule：</strong>依協定、連接埠、路徑、標頭或方法等條件，把請求送往 target group。</li>
+<li><strong>Target group：</strong>後端目標集合，負責健康檢查與流量分配；支援目標類型依功能與區域而異。</li>
+<li><strong>VPC association：</strong>讓 VPC 內工作負載成為 service network 的消費者；不是把整個 VPC 自動互通。</li>
+</ul></section>
+<section class="chip rounded-2xl p-5"><h3 class="mt-0">資源與授權元件</h3><ul>
+<li><strong>Resource gateway：</strong>部署於 VPC 子網路的入口，讓 resource configuration 可被服務網路中的消費者存取。</li>
+<li><strong>Resource configuration：</strong>描述可分享的資源或資源群組，可搭配 resource configuration group 管理。</li>
+<li><strong>Auth type：</strong>可選擇不由 Lattice 驗證或使用 AWS IAM；選用 IAM 時請求必須以 Signature Version 4 或 4A 簽署。</li>
+<li><strong>Auth policy：</strong>服務網路與個別服務可各有資源型 IAM 政策，兩層有效允許條件必須共同滿足。</li>
+<li><strong>Access logs：</strong>可將服務與服務網路的存取記錄送往 CloudWatch Logs、S3 或 Firehose 等支援目的地。</li>
+</ul></section>
+</div>
+
+<h2>適合與不適合的使用情境</h2>
+<h3>適合的情境</h3><ul>
+<li>多個產品團隊分散在不同 VPC 或 AWS 帳號，需要以一致方式發布、尋找與授權內部服務。</li>
+<li>微服務數量增加，若持續以 VPC peering、私有負載平衡器與自訂 DNS 組合，關係與責任已難以追蹤。</li>
+<li>希望以 IAM principal、Organization、帳號或條件鍵控制服務呼叫，而不是只依來源網段判斷。</li>
+<li>需要將資料庫、網域名稱或 IP 型既有資源分享給核准消費者，但不希望建立全面 VPC 對等連線。</li>
+<li>需要集中記錄服務存取、健康狀態、流量與政策變更，建立跨團隊稽核證據。</li>
+</ul>
+<h3>不適合或不能單獨完成</h3><ul>
+<li>主要需求是完整 Layer 3 網路互通、任意協定路由或大量傳統網段整併；此時應評估 Transit Gateway、Cloud WAN、PrivateLink 或直接網路方案。</li>
+<li>應用無法使用支援的協定或簽署方式，且不能在 SDK、proxy 或服務端加入身分驗證。</li>
+<li>只有單一簡單服務，既有私有負載平衡與 DNS 已足夠，導入治理層的成本高於收益。</li>
+<li>需要全球跨區服務網格、資料複寫或自動災難復原；VPC Lattice 資源與關聯仍受區域範圍影響。</li>
+<li>希望只靠 IAM auth policy 取代輸入驗證、租戶授權、資料列權限、WAF 或後端網路限制。</li>
+</ul>
+
+<h2>示意故事案例：跨帳號訂單平台的服務網路</h2>
+<p><strong>以下為示意案例，不代表特定企業或正式部署。</strong> 一個零售集團將入口 API、訂單服務、庫存服務與付款協調服務分散在四個 AWS 帳號。各團隊原本使用多組 VPC peering、私有 DNS 與安全群組互連，新增環境時容易漏改路由與規則，也難以辨識某個服務實際允許哪些呼叫者。</p>
+<p>平台團隊建立 production service network，透過 AWS RAM 分享給核准帳號。各服務以 listener、rule 與 target group 發布；消費者 VPC 只關聯需要的服務網路。訂單服務使用 IAM auth，僅允許入口 API 的執行角色呼叫指定方法與路徑；資料庫則經 resource gateway 與 resource configuration 提供給訂單服務，不對所有關聯 VPC 開放。</p>
+<p>人員透過 IAM Identity Center、MFA 與短期憑證管理設定；應用使用工作負載角色簽署請求。Secrets Manager 保存資料庫機密，KMS 加密日誌與資料，CloudTrail 記錄控制面變更，VPC Lattice access logs 與 CloudWatch 指標監看拒絕、錯誤、延遲與目標健康。跨區復原環境另外建立服務網路、金鑰、秘密、資料副本與切換 runbook，並以演練驗證，而不是假設區域內服務網路會自動跨區接管。</p>
+
+<figure class="diagram rounded-2xl p-3 sm:p-5 my-7"><picture><source media="(max-width: 640px)" srcset="../assets/amazon-vpc-lattice-service-network-flow-mobile.svg" /><img class="w-full h-auto mx-auto" loading="lazy" src="../assets/amazon-vpc-lattice-service-network-flow.svg" alt="示意：Amazon VPC Lattice 從消費者工作負載、IAM 簽署、服務網路授權、服務路由到目標與共享資源的流程" /></picture><figcaption class="muted text-sm mt-3 px-2 pb-2">原創示意圖：VPC Lattice 集中服務發現、路由與 IAM 授權；後端網路、應用權限、秘密、加密、觀測與跨區復原仍需各自控制。</figcaption></figure>
+
+<h2>建置或運作流程</h2>
+<ol>
+<li>盤點服務生產者、消費者、AWS 帳號、VPC、協定、連接埠、資料敏感度、RTO 與 RPO。</li>
+<li>定義服務邊界與命名，避免把所有環境與所有團隊放進單一過大的 service network。</li>
+<li>建立 service network，決定是否啟用 IAM auth，並設定最小權限的 service network auth policy。</li>
+<li>透過 AWS RAM 將 service network 分享給核准帳號或組織範圍，限制誰能建立關聯。</li>
+<li>將消費者 VPC 與 service network 關聯，為關聯設定適當 Security Group 與網路路徑。</li>
+<li>為應用建立 VPC Lattice service、listener、rule 與 target group，設定健康檢查與失敗門檻。</li>
+<li>若使用 IAM auth，讓工作負載透過 IAM role 取得短期憑證並以 SigV4／SigV4A 簽署請求。</li>
+<li>同時建立 service network 與 service auth policy；以明確 principal、action、resource 與條件限制呼叫。</li>
+<li>若分享資料庫或 IP／網域資源，建立跨可用區 resource gateway、resource configuration 與必要 Security Group。</li>
+<li>移除或限制可繞過 Lattice 的公開端點、舊負載平衡器、直連 IP 與過寬 peering 路徑。</li>
+<li>將機密放入 Secrets Manager 或 Parameter Store；資料、備份與日誌依需求使用 KMS 加密。</li>
+<li>啟用 access logs、CloudTrail 與 CloudWatch；對拒絕、5xx、延遲、目標不健康與政策變更告警。</li>
+<li>以允許、拒絕、跨帳號、目標故障、DNS、簽章過期與後端繞過情境測試。</li>
+<li>建立跨區獨立部署、資料複寫、DNS／入口切換、秘密與金鑰重建流程，完成實際演練。</li>
+<li>服務、路徑、角色、帳號、VPC、目標、資料分類或區域變更後重新執行政策與連線驗證。</li>
+</ol>
+
+<h2>成本、可用性與維運考量</h2>
+<p>VPC Lattice 計費通常涉及服務或資源網路的處理資料量、請求或連線，以及與服務網路關聯的服務與資源組態數量；CloudWatch Logs、S3、Firehose、NAT、資料傳輸、負載平衡、KMS、Secrets Manager、AWS RAM 相關工作負載與後端資源另有成本。正式估算應依實際區域、請求大小、長連線、健康檢查、日誌保留與尖峰流量套用查閱當日 Pricing 資料。</p>
+<p>服務網路簡化連線關係，但可用性仍取決於消費者 VPC、DNS、IAM 簽署、service network association、listener、rule、target group、後端可用區、秘密、KMS、資料庫與外部依賴。目標群組應跨可用區配置並測試健康檢查；resource gateway 也應使用多個可用區的子網路，避免單一故障域。</p>
+<p>維運上要追蹤 service network、service、VPC association、resource configuration 與 RAM share 的擁有者。過度集中會形成大爆炸半徑；過度切碎則提高政策與成本。應以環境、信任邊界、資料分類與責任團隊分區，並定期移除閒置關聯、無流量服務與未使用政策。</p>
+
+<h2>VPC Lattice 特有資安風險與控制</h2>
+<ul>
+<li><strong>Auth type 設為 NONE：</strong>這只代表 VPC Lattice 不驗證 IAM 身分，不代表應用安全。敏感服務應使用 IAM auth 或可靠的應用層驗證，並限制網路來源。</li>
+<li><strong>兩層 auth policy 判斷錯誤：</strong>service network 與 service policy 都可能影響有效權限。政策變更前應以允許與拒絕案例測試，避免只檢查單一層。</li>
+<li><strong>過寬 principal 或 Organization 條件：</strong>不要用萬用 principal 配合不足的條件。限定帳號、角色、組織、來源 VPC、服務與必要 action，並以 IAM Access Analyzer 審查。</li>
+<li><strong>工作負載使用長期 Access Key：</strong>EC2、ECS、EKS 與 Lambda 應使用角色與短期憑證；人員操作透過 IAM Identity Center、MFA 與短期角色。</li>
+<li><strong>後端入口可繞過：</strong>若 target 仍可被舊 ALB、公開 IP、peering 或內部 DNS 直接存取，攻擊者可能跳過 Lattice auth policy。應封閉或限制替代路徑。</li>
+<li><strong>VPC association 範圍過大：</strong>只關聯必要 VPC，Security Group 僅允許實際消費者與連接埠；不要把關聯視為完整授權。</li>
+<li><strong>Resource gateway 暴露資料資源：</strong>資料庫與 IP 型資源需限制 resource configuration、Security Group、資料庫帳號與查詢權限，不能只靠網路可達性。</li>
+<li><strong>路由規則誤送流量：</strong>路徑、標頭、方法與權重規則需版本控制、雙人審查與回退；測試預設規則不會把敏感請求送到錯誤目標。</li>
+<li><strong>健康檢查過淺：</strong>端口可連線不等於依賴可用。結合 CloudWatch 業務指標與無副作用合成交易，但避免在健康檢查中洩漏資料。</li>
+<li><strong>機密出現在請求或日誌：</strong>不要把 credential、Access Key、Secret Key、Token、密碼或 cookie 放入 URL、圖解、程式碼或 access logs；必要欄位應遮罩為 [REDACTED]。</li>
+<li><strong>加密與秘密只存在單一區域：</strong>使用 KMS、Secrets Manager／Parameter Store 與跨區復原設計，並驗證復原區角色可解密且不過度授權。</li>
+<li><strong>缺少稽核閉環：</strong>以 CloudTrail 追蹤服務網路、政策、分享與關聯變更；以 access logs、CloudWatch 與集中告警追蹤實際呼叫。</li>
+<li><strong>跨帳號責任不清：</strong>平台、服務生產者與消費者應明訂誰維護政策、目標、日誌、資料分類、事件回應與復原。</li>
+<li><strong>區域故障被誤認為自動接管：</strong>另建復原區服務網路與後端，搭配 AWS Backup、資料庫複寫、DNS／全球入口與 game day 驗證。</li>
+</ul>
+
+<h2>共同責任邊界</h2>
+<p>AWS 負責 VPC Lattice 受管控制面、服務資料面、服務網路能力、受管 DNS、底層基礎設施與服務可用性，並提供 service、target group、resource gateway、IAM auth、access logs 與監控整合。AWS 不替客戶決定哪些主體應被授權，不驗證應用業務規則，也不替客戶配置跨區資料與復原環境。</p>
+<p>客戶負責 IAM 最小權限、MFA／短期憑證、service network 與 service auth policy、VPC association、Security Group、後端公開存取、應用驗證、輸入與租戶授權、KMS、Secrets Manager／Parameter Store、CloudTrail／CloudWatch、access logs、資料備份、跨區復原、RAM 分享範圍、規則變更與事件回應。服務生產者與消費者還須分別維護目標健康、呼叫端簽署、重試、逾時與資料使用責任。</p>
+
+<h2>建置與驗證可執行檢查清單</h2>
+<ul>
+<li>□ 生產者、消費者、帳號、VPC、資料分類、RTO 與 RPO 已盤點。</li>
+<li>□ Service network 依環境與信任邊界分區，沒有不必要的大範圍關聯。</li>
+<li>□ AWS RAM 只分享給核准帳號或組織範圍，分享擁有者清楚。</li>
+<li>□ VPC association 與 Security Group 僅允許必要來源、協定與連接埠。</li>
+<li>□ Listener、rule、預設動作、target group 與健康檢查已逐項測試。</li>
+<li>□ IAM auth 的請求使用角色與短期憑證，不使用長期 Access Key。</li>
+<li>□ Service network 與 service auth policy 均已測試允許、拒絕與跨帳號案例。</li>
+<li>□ IAM Access Analyzer 或等效審查未發現意外外部存取。</li>
+<li>□ 後端沒有可繞過 Lattice 的不必要公開、peering、舊 ALB 或直連入口。</li>
+<li>□ Resource gateway 跨可用區部署，resource configuration 沒有暴露過寬資源。</li>
+<li>□ 資料庫與應用仍使用獨立身分、最小資料權限與輸入驗證。</li>
+<li>□ KMS、Secrets Manager／Parameter Store 的權限與復原區可用性已驗證。</li>
+<li>□ CloudTrail、VPC Lattice access logs、CloudWatch 指標與告警已集中保存。</li>
+<li>□ 拒絕、5xx、延遲、目標不健康、政策與 RAM 變更皆有告警責任人。</li>
+<li>□ 成本模型涵蓋資料處理、請求／連線、關聯資源、日誌與後端服務。</li>
+<li>□ 目標故障、錯誤路由、簽章過期、DNS 失敗與後端繞過已演練。</li>
+<li>□ AWS Backup、資料庫複寫與跨區服務網路已完成實際還原及切換驗證。</li>
+<li>□ 程式碼、公開頁、圖解、日誌與 runbook 沒有 credential、Access Key、Secret Key、Token、密碼或 cookie 值。</li>
+<li>□ 服務、角色、帳號、VPC、目標或區域變更後會重新驗證政策與連線。</li>
+</ul>
+
+<h2>AWS 官方一手來源</h2>
+<ul>
+<li><a href="https://docs.aws.amazon.com/vpc-lattice/latest/ug/what-is-vpc-lattice.html" target="_blank" rel="noopener noreferrer">What is Amazon VPC Lattice?</a>（查閱：2026-12-04）</li>
+<li><a href="https://docs.aws.amazon.com/vpc-lattice/latest/ug/service-networks.html" target="_blank" rel="noopener noreferrer">Service networks in VPC Lattice</a>（查閱：2026-12-04）</li>
+<li><a href="https://docs.aws.amazon.com/vpc-lattice/latest/ug/services.html" target="_blank" rel="noopener noreferrer">Services in VPC Lattice</a>（查閱：2026-12-04）</li>
+<li><a href="https://docs.aws.amazon.com/vpc-lattice/latest/ug/target-groups.html" target="_blank" rel="noopener noreferrer">Target groups in VPC Lattice</a>（查閱：2026-12-04）</li>
+<li><a href="https://docs.aws.amazon.com/vpc-lattice/latest/ug/resource-configuration.html" target="_blank" rel="noopener noreferrer">Resource configurations for VPC resources</a>（查閱：2026-12-04）</li>
+<li><a href="https://docs.aws.amazon.com/vpc-lattice/latest/ug/resource-gateway.html" target="_blank" rel="noopener noreferrer">Resource gateways in VPC Lattice</a>（查閱：2026-12-04）</li>
+<li><a href="https://docs.aws.amazon.com/vpc-lattice/latest/ug/auth-policies.html" target="_blank" rel="noopener noreferrer">Auth policies in VPC Lattice</a>（查閱：2026-12-04）</li>
+<li><a href="https://docs.aws.amazon.com/vpc-lattice/latest/ug/security.html" target="_blank" rel="noopener noreferrer">Security in Amazon VPC Lattice</a>（查閱：2026-12-04）</li>
+<li><a href="https://docs.aws.amazon.com/vpc-lattice/latest/ug/security-groups.html" target="_blank" rel="noopener noreferrer">Control traffic using security groups</a>（查閱：2026-12-04）</li>
+<li><a href="https://docs.aws.amazon.com/vpc-lattice/latest/ug/monitoring-access-logs.html" target="_blank" rel="noopener noreferrer">Access logs for VPC Lattice</a>（查閱：2026-12-04）</li>
+<li><a href="https://docs.aws.amazon.com/vpc-lattice/latest/ug/monitoring-cloudwatch.html" target="_blank" rel="noopener noreferrer">Monitor VPC Lattice using CloudWatch</a>（查閱：2026-12-04）</li>
+<li><a href="https://docs.aws.amazon.com/vpc-lattice/latest/ug/logging-using-cloudtrail.html" target="_blank" rel="noopener noreferrer">Log VPC Lattice API calls using CloudTrail</a>（查閱：2026-12-04）</li>
+<li><a href="https://aws.amazon.com/vpc/lattice/pricing/" target="_blank" rel="noopener noreferrer">Amazon VPC Lattice pricing</a>（查閱：2026-12-04）</li>
+<li><a href="https://aws.amazon.com/compliance/shared-responsibility-model/" target="_blank" rel="noopener noreferrer">AWS Shared Responsibility Model</a>（查閱：2026-12-04）</li>
+</ul>
+
+<h2>內容說明</h2>
+<p>本文依 2026-12-04 可查閱的 AWS 官方文件整理。VPC Lattice 支援的協定、目標類型、資源組態、IAM 條件鍵、區域、配額、日誌目的地與定價可能調整；正式導入前應以目標帳戶與 Region 的最新文件、Service Quotas、Pricing、概念驗證、資安與法遵審查、跨帳號測試及復原演練為準。</p>
+</div>
+<nav aria-label="文章導覽" class="mt-10 pt-8 border-t border-white/10 grid sm:grid-cols-2 gap-4"><a class="glass rounded-2xl p-5 block" href="./2026-12-03-aws-global-accelerator-basics.html" rel="prev"><span class="muted text-sm">← 上一篇文章</span><strong class="block text-white mt-2">AWS Global Accelerator：固定全球入口與跨區流量治理</strong></a><span aria-disabled="true" class="glass rounded-2xl p-5 block opacity-60 sm:text-right"><span class="muted text-sm">下一篇文章 →</span><strong class="block text-white mt-2">本系列最新文章</strong></span></nav>
+</article></main>
+<footer class="max-w-5xl mx-auto px-4 pb-12 text-center muted"><p>© 2026 Dr. William · AWS 基礎介紹</p></footer>
+</body></html>

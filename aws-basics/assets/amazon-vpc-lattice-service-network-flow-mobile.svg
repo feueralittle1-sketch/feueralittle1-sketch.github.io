@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="1420" viewBox="0 0 760 1420" role="img" aria-labelledby="title desc">
+<title id="title">Amazon VPC Lattice 手機版服務網路與授權流程示意圖</title>
+<desc id="desc">由上至下顯示消費者工作負載、VPC 關聯、IAM 授權、服務路由、應用目標與共享資源，以及日誌、加密與復原控制。</desc>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#071525"/><stop offset="1" stop-color="#12264a"/></linearGradient>
+<linearGradient id="orange" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ff9900"/><stop offset="1" stop-color="#ffca7a"/></linearGradient>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#8fe8ff"/></marker>
+<style>.t{font-family:Inter,'Noto Sans TC',sans-serif;fill:#f5f9ff}.m{font-family:Inter,'Noto Sans TC',sans-serif;fill:#a9bedc}.h{font-size:27px;font-weight:800}.b{font-size:22px;font-weight:750}.s{font-size:18px}.box{fill:#10233e;stroke:#355477;stroke-width:2}.line{fill:none;stroke:#8fe8ff;stroke-width:5;marker-end:url(#arrow)}</style>
+</defs>
+<rect width="760" height="1420" rx="30" fill="url(#bg)"/>
+<text x="52" y="70" class="t" font-size="32" font-weight="900">VPC Lattice 服務網路流程</text>
+<text x="52" y="105" class="m s">示意｜身分、路由、後端與觀測共同治理</text>
+
+<rect x="70" y="155" width="620" height="145" rx="26" class="box"/>
+<text x="110" y="210" class="t h">消費者工作負載</text>
+<text x="110" y="250" class="m s">IAM Role＋短期憑證＋SigV4／SigV4A</text>
+<path d="M380 300V355" class="line"/>
+
+<rect x="55" y="365" width="650" height="485" rx="30" fill="#0d1f38" stroke="#ffad38" stroke-width="3"/>
+<text x="95" y="420" class="t h">Service Network</text>
+<rect x="95" y="455" width="570" height="100" rx="20" fill="#142d4e" stroke="#4f759d"/>
+<text x="125" y="495" class="t b">1　VPC association</text>
+<text x="125" y="530" class="m s">核准 VPC＋Security Group</text>
+<rect x="95" y="580" width="570" height="100" rx="20" fill="#142d4e" stroke="#ffb64d"/>
+<text x="125" y="620" class="t b">2　IAM Auth Policy</text>
+<text x="125" y="655" class="m s">Principal／Action／Resource／Condition</text>
+<rect x="95" y="705" width="570" height="105" rx="20" fill="#142d4e" stroke="#66e2ff"/>
+<text x="125" y="747" class="t b">3　Listener 與 routing rule</text>
+<text x="125" y="782" class="m s">協定、連接埠、路徑與標頭</text>
+<path d="M380 850V905" class="line"/>
+
+<rect x="55" y="915" width="310" height="190" rx="25" class="box"/>
+<rect x="95" y="955" width="230" height="48" rx="14" fill="url(#orange)"/>
+<text x="130" y="987" fill="#172133" font-family="Inter,'Noto Sans TC',sans-serif" font-size="19" font-weight="900">Target Group</text>
+<text x="95" y="1040" class="t b">應用目標</text>
+<text x="95" y="1073" class="m s">EC2／IP／Lambda／ALB</text>
+
+<rect x="395" y="915" width="310" height="190" rx="25" class="box"/>
+<rect x="430" y="955" width="240" height="48" rx="14" fill="#58e5df"/>
+<text x="448" y="987" fill="#082035" font-family="Inter,'Noto Sans TC',sans-serif" font-size="18" font-weight="900">Resource Gateway</text>
+<text x="435" y="1040" class="t b">共享資源</text>
+<text x="435" y="1073" class="m s">資料庫／IP／網域</text>
+<path d="M380 1105V1160" class="line"/>
+
+<rect x="55" y="1170" width="650" height="185" rx="28" fill="#0b1d34" stroke="#355477" stroke-width="2"/>
+<text x="95" y="1220" class="t h">共同控制與證據</text>
+<text x="95" y="1260" class="m s">CloudTrail＋Access Logs＋CloudWatch</text>
+<text x="95" y="1295" class="m s">KMS＋Secrets Manager＋最小權限</text>
+<text x="95" y="1330" class="m s">AWS Backup＋跨區獨立復原與演練</text>
+</svg>
