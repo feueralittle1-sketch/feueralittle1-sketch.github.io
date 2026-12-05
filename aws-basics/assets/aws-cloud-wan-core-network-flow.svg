@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 1200 900" role="img" aria-labelledby="title desc">
+  <title id="title">AWS Cloud WAN 全球核心網路與分段路由示意</title>
+  <desc id="desc">分公司、資料中心及多區域 VPC 透過不同附件連到 Cloud WAN 核心網路，依正式、開發、共享服務與檢查分段治理，並由 IAM、CloudTrail、CloudWatch、KMS 及備份復原控制保護。</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#071426"/><stop offset="1" stop-color="#10254a"/></linearGradient>
+    <linearGradient id="core" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#ff9900"/><stop offset="1" stop-color="#ffcf70"/></linearGradient>
+    <filter id="shadow"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity=".28"/></filter>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#8fe8ff"/></marker>
+    <style>.t{font-family:Inter,'Noto Sans TC',sans-serif;fill:#f4f8ff}.m{font-family:Inter,'Noto Sans TC',sans-serif;fill:#b7c9e8}.h{font-weight:800}.box{fill:#10233f;stroke:#496888;stroke-width:2}.seg{fill:#132b4e;stroke-width:2}.line{fill:none;stroke:#8fe8ff;stroke-width:4;marker-end:url(#arrow)}.dash{fill:none;stroke:#9fb5d6;stroke-width:2;stroke-dasharray:8 8}</style>
+  </defs>
+  <rect width="1200" height="900" rx="36" fill="url(#bg)"/>
+  <text x="60" y="62" class="t h" font-size="34">AWS Cloud WAN：全球核心網路與分段路由</text>
+  <text x="60" y="96" class="m" font-size="18">示意架構｜路由可達不等於應用授權，資料與復原仍需獨立控制</text>
+
+  <g filter="url(#shadow)">
+    <rect x="48" y="145" width="250" height="112" rx="22" class="box"/>
+    <text x="76" y="180" class="t h" font-size="22">分公司／SD-WAN</text><text x="76" y="212" class="m" font-size="17">Connect 或雙 VPN</text><text x="76" y="237" class="m" font-size="16">多電信、多設備故障域</text>
+    <rect x="48" y="285" width="250" height="112" rx="22" class="box"/>
+    <text x="76" y="320" class="t h" font-size="22">資料中心</text><text x="76" y="352" class="m" font-size="17">Direct Connect Gateway</text><text x="76" y="377" class="m" font-size="16">VPN 備援＋BGP 驗證</text>
+    <rect x="48" y="425" width="250" height="112" rx="22" class="box"/>
+    <text x="76" y="460" class="t h" font-size="22">AWS 帳號與 VPC</text><text x="76" y="492" class="m" font-size="17">VPC attachment</text><text x="76" y="517" class="m" font-size="16">標籤分類＋人工接受</text>
+  </g>
+
+  <path d="M298 201H390" class="line"/><path d="M298 341H390" class="line"/><path d="M298 481H390" class="line"/>
+
+  <g filter="url(#shadow)">
+    <rect x="390" y="132" width="520" height="470" rx="30" fill="#0b1930" stroke="url(#core)" stroke-width="4"/>
+    <rect x="420" y="158" width="460" height="66" rx="18" fill="url(#core)"/>
+    <text x="650" y="190" text-anchor="middle" fill="#071426" font-family="Inter,'Noto Sans TC',sans-serif" font-size="25" font-weight="900">Cloud WAN Core Network</text>
+    <text x="650" y="214" text-anchor="middle" fill="#27364d" font-family="Inter,'Noto Sans TC',sans-serif" font-size="15">Regional core network edges ＋ versioned policy</text>
+
+    <rect x="424" y="258" width="205" height="112" rx="20" class="seg" stroke="#fb7185"/>
+    <text x="446" y="293" class="t h" font-size="21">Production</text><text x="446" y="323" class="m" font-size="16">正式工作負載</text><text x="446" y="348" class="m" font-size="15">預設隔離、受控分享</text>
+    <rect x="671" y="258" width="205" height="112" rx="20" class="seg" stroke="#a78bfa"/>
+    <text x="693" y="293" class="t h" font-size="21">Development</text><text x="693" y="323" class="m" font-size="16">開發與測試</text><text x="693" y="348" class="m" font-size="15">不得直通正式環境</text>
+    <rect x="424" y="406" width="205" height="112" rx="20" class="seg" stroke="#38bdf8"/>
+    <text x="446" y="441" class="t h" font-size="21">Shared Services</text><text x="446" y="471" class="m" font-size="16">DNS／目錄／監控</text><text x="446" y="496" class="m" font-size="15">只分享必要前綴</text>
+    <rect x="671" y="406" width="205" height="112" rx="20" class="seg" stroke="#34d399"/>
+    <text x="693" y="441" class="t h" font-size="21">Inspection</text><text x="693" y="471" class="m" font-size="16">Network Firewall</text><text x="693" y="496" class="m" font-size="15">對稱路由＋失效測試</text>
+    <path d="M629 314H671" class="dash"/><path d="M526 370V406" class="dash"/><path d="M773 370V406" class="dash"/><path d="M629 462H671" class="dash"/>
+    <text x="650" y="559" text-anchor="middle" class="m" font-size="16">Attachment policy → Segment → Route share / static / blackhole / service insertion</text>
+  </g>
+
+  <path d="M910 366H1000" class="line"/>
+  <g filter="url(#shadow)">
+    <rect x="960" y="145" width="205" height="98" rx="20" class="box"/>
+    <text x="983" y="179" class="t h" font-size="20">IAM 治理</text><text x="983" y="209" class="m" font-size="15">MFA／短期憑證</text><text x="983" y="231" class="m" font-size="15">最小權限與核准</text>
+    <rect x="960" y="265" width="205" height="98" rx="20" class="box"/>
+    <text x="983" y="299" class="t h" font-size="20">觀測與稽核</text><text x="983" y="329" class="m" font-size="15">CloudTrail／CloudWatch</text><text x="983" y="351" class="m" font-size="15">Flow Logs／告警</text>
+    <rect x="960" y="385" width="205" height="98" rx="20" class="box"/>
+    <text x="983" y="419" class="t h" font-size="20">端點安全</text><text x="983" y="449" class="m" font-size="15">SG／NACL／Firewall</text><text x="983" y="471" class="m" font-size="15">TLS／應用授權</text>
+    <rect x="960" y="505" width="205" height="98" rx="20" class="box"/>
+    <text x="983" y="539" class="t h" font-size="20">資料與復原</text><text x="983" y="569" class="m" font-size="15">KMS／Secrets／Backup</text><text x="983" y="591" class="m" font-size="15">跨區還原與切換</text>
+  </g>
+
+  <rect x="48" y="654" width="1117" height="184" rx="28" fill="#0b1930" stroke="#304d70" stroke-width="2"/>
+  <text x="78" y="696" class="t h" font-size="24">建置與變更門禁</text>
+  <g font-family="Inter,'Noto Sans TC',sans-serif" font-size="17">
+    <circle cx="92" cy="742" r="18" fill="#ff9900"/><text x="92" y="748" text-anchor="middle" fill="#071426" font-weight="900">1</text><text x="122" y="748" class="m">盤點 CIDR／Region／連線／責任</text>
+    <circle cx="390" cy="742" r="18" fill="#ffb84d"/><text x="390" y="748" text-anchor="middle" fill="#071426" font-weight="900">2</text><text x="420" y="748" class="m">設計 segment 與拒絕邊界</text>
+    <circle cx="690" cy="742" r="18" fill="#ffd080"/><text x="690" y="748" text-anchor="middle" fill="#071426" font-weight="900">3</text><text x="720" y="748" class="m">驗證政策與路由差異</text>
+    <circle cx="960" cy="742" r="18" fill="#8fe8ff"/><text x="960" y="748" text-anchor="middle" fill="#071426" font-weight="900">4</text><text x="990" y="748" class="m">分階段部署與監控</text>
+    <text x="78" y="795" class="m">故障演練：attachment／Region／電信／檢查 VPC／政策回退／應用資料復原</text>
+  </g>
+</svg>

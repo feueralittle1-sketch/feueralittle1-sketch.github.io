@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AWS 基礎介紹｜AWS Cloud WAN：全球廣域網路、分段路由與集中治理</title>
+  <meta name="description" content="理解 AWS Cloud WAN 的 global network、core network、segment、attachment、核心網路政策、成本、可用性、安全控制與共同責任。" />
+  <link rel="canonical" href="https://www.2gwine.com/aws-basics/posts/2026-12-05-aws-cloud-wan-basics.html" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="AWS Cloud WAN：全球廣域網路、分段路由與集中治理" />
+  <meta property="og:description" content="從核心網路邊緣、segment 與 attachment，走到跨帳號廣域連線、政策部署、觀測、安全與復原邊界。" />
+  <meta property="og:url" content="https://www.2gwine.com/aws-basics/posts/2026-12-05-aws-cloud-wan-basics.html" />
+  <meta property="og:image" content="https://www.2gwine.com/aws-basics/assets/aws-cloud-wan-core-network-flow.svg" />
+  <meta property="article:published_time" content="2026-12-05T21:30:00+08:00" />
+  <meta property="article:author" content="Dr. William" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="AWS Cloud WAN：全球廣域網路、分段路由與集中治理" />
+  <meta name="twitter:description" content="掌握 Cloud WAN 的核心網路、分段路由、附件政策、跨區連線、監控與責任邊界。" />
+  <meta name="twitter:image" content="https://www.2gwine.com/aws-basics/assets/aws-cloud-wan-core-network-flow.svg" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>body{margin:0;color:#e6eefc;background:radial-gradient(circle at 15% 5%,rgba(255,153,0,.11),transparent 24%),linear-gradient(180deg,#07111f,#0b1730 42%,#050c18);font-family:"Inter","Noto Sans TC",system-ui,sans-serif;overflow-x:hidden}.glass{background:rgba(13,26,46,.76);border:1px solid rgba(255,255,255,.09);box-shadow:0 16px 60px rgba(0,0,0,.25);backdrop-filter:blur(20px)}.prose p,.prose li{color:#c6d4eb;line-height:1.9}.prose h2{font-size:1.75rem;line-height:1.3;margin-top:2.4rem;margin-bottom:1rem;color:#fff;font-weight:800}.prose h3{font-size:1.2rem;margin-top:1.6rem;margin-bottom:.7rem;color:#ffcb8a;font-weight:800}.prose ul,.prose ol{padding-left:1.4rem}.prose ul{list-style:disc}.prose ol{list-style:decimal}.prose strong{color:#fff}.muted{color:#a8bad8}.chip{border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.05)}a{color:#8fe8ff;overflow-wrap:anywhere}.diagram{background:#081426;border:1px solid rgba(255,255,255,.1)}.diagram img{max-height:1420px;object-fit:contain}.warning{border-left:4px solid #fb7185;background:rgba(251,113,133,.09)}code{overflow-wrap:anywhere}@media(max-width:640px){.prose h2{font-size:1.45rem}.diagram{padding:.35rem!important}.diagram img{max-height:none}}</style>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"AWS Cloud WAN：全球廣域網路、分段路由與集中治理","description":"理解 AWS Cloud WAN 的 global network、core network、segment、attachment、核心網路政策、成本、可用性、安全控制與共同責任。","datePublished":"2026-12-05T21:30:00+08:00","dateModified":"2026-12-05T21:30:00+08:00","inLanguage":"zh-Hant","author":{"@type":"Person","name":"Dr. William"},"publisher":{"@type":"Person","name":"Dr. William"},"mainEntityOfPage":"https://www.2gwine.com/aws-basics/posts/2026-12-05-aws-cloud-wan-basics.html","image":"https://www.2gwine.com/aws-basics/assets/aws-cloud-wan-core-network-flow.svg","isPartOf":{"@type":"CollectionPage","name":"AWS 基礎介紹","url":"https://www.2gwine.com/aws-basics/"}}</script>
+  <link rel="prev" href="./2026-12-04-amazon-vpc-lattice-basics.html" />
+</head>
+<body>
+<header class="max-w-5xl mx-auto px-4 pt-6"><nav aria-label="主要導覽" class="glass rounded-2xl px-5 py-4 flex flex-wrap justify-between gap-3"><a class="font-bold text-white no-underline" href="../../index.html">Dr. William</a><a href="../index.html">AWS 基礎介紹</a></nav></header>
+<main class="max-w-5xl mx-auto px-4 py-10"><article class="glass rounded-3xl p-5 sm:p-8 md:p-12">
+<div class="flex flex-wrap gap-2 mb-5"><span class="chip rounded-full px-3 py-1 text-sm">AWS 基礎介紹</span><span class="chip rounded-full px-3 py-1 text-sm">全球網路</span><span class="chip rounded-full px-3 py-1 text-sm">2026-12-05</span></div>
+<h1 class="text-4xl md:text-6xl font-black leading-tight my-5">AWS Cloud WAN：全球廣域網路、分段路由與集中治理</h1>
+<p class="text-xl leading-9 muted">AWS Cloud WAN 是受管廣域網路服務，以 global network、core network、Regional core network edge、segment 與 attachment，集中連接多個 AWS Regions、VPC、資料中心與分公司。它能以政策管理跨區路由與網路分段，但不會自動完成端點防護、應用授權、資料複寫、電信備援或災難復原驗收。</p>
+<p class="mt-5 muted">作者：Dr. William｜查閱與發布：2026-12-05</p>
+<div class="prose max-w-none mt-10">
+<div class="warning rounded-2xl p-5"><strong>政策部署與路由邊界提醒：</strong>Cloud WAN 的 core network policy 會影響多區域、多帳號與混合網路的可達性。錯誤的 segment 分享、attachment policy、靜態路由、路由政策或服務插入可能造成大範圍斷線、繞過檢查或意外互通；每次變更都應先驗證、分階段部署並保留回退版本。</div>
+
+<h2>服務定位</h2>
+<p><strong>AWS Cloud WAN</strong> 用於建立、管理與監看跨 AWS 雲端及地端環境的統一廣域網路。管理者以 AWS Network Manager 建立 global network 與 core network，在核心網路政策中選擇 AWS Regions、定義 segment、控制 segment 間路由分享，並將 VPC、Site-to-Site VPN、Connect、Direct Connect gateway、Transit Gateway route table 等支援資源接入。</p>
+<p>Cloud WAN 適合需要全球一致網路模型、集中政策、跨帳號附件治理與可視化的組織。它與單一 Region 內常用的 Transit Gateway 不完全相同：Cloud WAN 以受管 core network edge 形成跨區核心網路，並把網路分段、附件分類與政策版本納入中央控制。實際選型仍要比較區域數量、路由規模、既有 Transit Gateway、SD-WAN、Direct Connect、資料傳輸與維運責任。</p>
+
+<h2>核心概念</h2>
+<div class="grid md:grid-cols-2 gap-4">
+<section class="chip rounded-2xl p-5"><h3 class="mt-0">核心網路與分段</h3><ul>
+<li><strong>Global network：</strong>Network Manager 中的全域資源容器，用來整理核心網路、站點、裝置、連線與拓撲。</li>
+<li><strong>Core network：</strong>Cloud WAN 的受管全球骨幹；每個納入政策的 Region 會建立 core network edge。</li>
+<li><strong>Core network edge：</strong>區域內的路由樞紐，承接當地 attachment，並與其他 edge 交換核心網路路由。</li>
+<li><strong>Segment：</strong>獨立路由域；同 segment attachment 預設可互通，不同 segment 預設隔離，除非政策明確分享路由。</li>
+<li><strong>Core network policy：</strong>版本化政策，描述 Regions、ASN、segment、segment action、attachment policy、靜態路由與其他路由控制。</li>
+</ul></section>
+<section class="chip rounded-2xl p-5"><h3 class="mt-0">附件、分享與路由</h3><ul>
+<li><strong>Attachment：</strong>把 VPC、VPN、Connect、Direct Connect gateway、Transit Gateway route table 或其他支援資源接入 core network。</li>
+<li><strong>Attachment policy：</strong>依標籤、帳號、資源類型或其他條件，把 attachment 分配到 segment 或 network function group。</li>
+<li><strong>Segment action：</strong>定義 segment 間路由分享、靜態路由、黑洞路由與服務插入等行為。</li>
+<li><strong>Routing policy：</strong>在適用 attachment 與路由傳播邊界進行過濾、彙總或路徑偏好控制；支援程度依 attachment 類型而異。</li>
+<li><strong>AWS RAM：</strong>可將 core network 分享給核准帳號或組織，網路擁有者與 attachment 擁有者維持不同權限。</li>
+</ul></section>
+</div>
+
+<h2>適合與不適合的使用情境</h2>
+<h3>適合的情境</h3><ul>
+<li>企業在多個 AWS Regions、帳號、資料中心與分公司維運廣域網路，需要一致的拓撲與路由治理。</li>
+<li>生產、開發、共享服務、合作夥伴與受管制環境需要用 segment 建立清楚的隔離與受控分享。</li>
+<li>希望以標籤與 attachment policy 自動分類新 VPC 或混合網路連線，同時保留中央接受與審查機制。</li>
+<li>既有 Transit Gateway、Direct Connect、VPN 或 SD-WAN 數量增加，跨區 peering 與路由表維護已難以擴展。</li>
+<li>需要集中觀察核心網路 edge、attachment、route、事件與流量丟棄指標，建立跨團隊維運基準。</li>
+</ul>
+<h3>不適合或不能單獨完成</h3><ul>
+<li>只有單一 Region、少量 VPC，Transit Gateway 或直接連線已足夠，導入全球政策層的成本與複雜度可能過高。</li>
+<li>需求是應用層服務發現、HTTP 路由或工作負載身分授權；應評估 VPC Lattice、負載平衡、API Gateway 或 service mesh。</li>
+<li>希望核心網路自動防止所有橫向移動；Cloud WAN 的 segment 隔離仍須搭配 VPC route、Security Group、NACL、Network Firewall 與應用權限。</li>
+<li>地端只有單一電信、單一 Customer Gateway 或未測試的 BGP 路徑，卻期待服務自動提供完整 WAN 備援。</li>
+<li>需要自動複寫資料庫、KMS key、secret、應用狀態或 DNS；這些屬於工作負載與復原架構責任。</li>
+</ul>
+
+<h2>示意故事案例：跨區零售集團的全球核心網路</h2>
+<p><strong>以下為示意案例，不代表特定企業或正式部署。</strong> 一個零售集團在台北、東京與新加坡設有辦公室和資料中心，AWS 工作負載分散於多個 Regions 與帳號。過去各團隊自行建立 Transit Gateway peering、VPN 與靜態路由，導致 CIDR 重疊、路由責任不清，開發網路也曾意外取得正式環境的路徑。</p>
+<p>網路平台團隊建立 Cloud WAN core network，將 Production、Development、Shared Services 與Inspection 定義為不同 segment。VPC attachment 依帳號與標籤進入對應 segment，且正式環境要求人工接受；分公司透過雙 Site-to-Site VPN 或 SD-WAN Connect 接入，資料中心使用冗餘 Direct Connect 搭配 VPN 備援。必要的 DNS、目錄、監控與修補服務由 Shared Services 受控分享，其他 segment 不直接互通。</p>
+<p>跨 segment 流量透過 network function group 導向檢查 VPC；人員使用 IAM Identity Center、MFA 與短期角色部署政策。CloudTrail 記錄控制面變更，CloudWatch 與 Network Manager 監看 attachment、bytes dropped、no route 與 blackhole，VPC Flow Logs 和防火牆日誌提供流量證據。應用資料、KMS、Secrets Manager、AWS Backup 與跨區復原仍由各系統團隊建置並定期演練。</p>
+
+<figure class="diagram rounded-2xl p-3 sm:p-5 my-7"><picture><source media="(max-width: 640px)" srcset="../assets/aws-cloud-wan-core-network-flow-mobile.svg" /><img class="w-full h-auto mx-auto" loading="lazy" src="../assets/aws-cloud-wan-core-network-flow.svg" alt="示意：AWS Cloud WAN 將分公司、資料中心與多區域 VPC attachment 連到分段核心網路，並透過檢查服務、監控與復原控制治理流量" /></picture><figcaption class="muted text-sm mt-3 px-2 pb-2">原創示意圖：Cloud WAN 集中全球核心網路與分段路由；端點權限、網路檢查、秘密、加密、日誌、資料備份與跨區復原仍需分層控制。</figcaption></figure>
+
+<h2>建置或運作流程</h2>
+<ol>
+<li>盤點 AWS 帳號、Regions、VPC、CIDR、資料中心、分公司、電信、Transit Gateway、VPN、Direct Connect、路由與資料分類。</li>
+<li>定義 RTO、RPO、延遲、頻寬、可用性、合規、檢查點與故障域，確認 Cloud WAN 與既有網路的邊界。</li>
+<li>建立 global network 與 core network，選定核心網路 edge Regions、ASN 範圍與網路擁有者。</li>
+<li>設計 Production、Development、Shared Services、Partner、Inspection 等 segment，預設拒絕不必要的跨 segment 連線。</li>
+<li>建立第一版 core network policy，明確定義 segment、segment action、attachment policy、靜態與黑洞路由。</li>
+<li>透過 AWS RAM 分享 core network 給核准帳號或組織單位，限制可建立 attachment 的主體與資源類型。</li>
+<li>為 VPC attachment 選擇適當可用區子網路，更新 VPC route table 指向 core network attachment。</li>
+<li>依需求接入 Site-to-Site VPN、Connect、Direct Connect gateway 或 Transit Gateway route table，驗證 BGP、CIDR 與路由傳播。</li>
+<li>對高風險 segment 啟用 attachment acceptance；避免只靠可被任意修改的標籤自動取得正式路由域。</li>
+<li>若需集中檢查，建立 network function group、Network Firewall 或第三方設備，測試對稱路由、appliance mode 與失效行為。</li>
+<li>以最小權限限制政策建立、驗證、部署、attachment 接受、分享與刪除；人員使用 MFA 與短期憑證。</li>
+<li>以 KMS 加密相關日誌與資料；機密放入 Secrets Manager 或 Parameter Store，不寫入政策、標籤、圖解或公開文件。</li>
+<li>啟用 CloudTrail、CloudWatch、Network Manager 事件、VPC Flow Logs、VPN／Direct Connect 與防火牆監控。</li>
+<li>先在非正式 segment 驗證新政策，再分階段部署；檢查 route、no route、blackhole、非對稱路徑與 segment 隔離。</li>
+<li>演練 attachment 中斷、單一 Region 故障、電信失效、BGP 路由錯誤、檢查 VPC 失效、政策回退與跨區應用復原。</li>
+<li>定期盤點閒置 attachment、重疊 CIDR、過寬分享、未使用 route、配額、成本與責任人。</li>
+</ol>
+
+<h2>成本、可用性與維運考量</h2>
+<p>Cloud WAN 成本通常包含 core network edge 小時、attachment 小時與資料處理；跨區、跨可用區、VPN、Direct Connect、Transit Gateway、Network Firewall、NAT、CloudWatch、CloudTrail、Flow Logs、KMS、AWS RAM 相關工作負載及網路出口可能另行計費。路由政策、服務插入與集中出口也會改變流量路徑與處理量，正式估算應依查閱當日 Pricing、實際 Region、attachment 類型、流向與尖峰頻寬計算。</p>
+<p>Cloud WAN 的核心網路提供受管跨區連線，但端到端可用性仍取決於每個 Region 的 attachment、VPC route table、Security Group、地端路由器、Customer Gateway、電信、Direct Connect location、檢查設備、DNS、應用與資料層。關鍵站點應使用不同故障域的連線與設備，並測試故障收斂，而不是只確認第二條線路存在。</p>
+<p>維運上要把 core network policy 視為高影響基礎設施程式碼。政策版本、驗證結果、部署窗口、核准、回退與實際 route 差異都應保存。路由數、segment、attachment、edge 與策略均受配額限制；新增 Region 或大型網路前要先估算路由規模、CIDR 彙總、BGP 行為與 Service Quotas。</p>
+
+<h2>Cloud WAN 特有資安風險與控制</h2>
+<ul>
+<li><strong>Segment 分享過寬：</strong>不同 segment 預設隔離，但 share action 可能擴大可達性。只分享必要前綴與服務，並以雙向流量測試確認沒有隱含回程路徑。</li>
+<li><strong>Attachment policy 誤分類：</strong>只依可自由修改的標籤分類，可能讓新 attachment 進入敏感 segment。正式環境使用受控標籤治理、帳號條件與 require-attachment-acceptance。</li>
+<li><strong>核心政策變更爆炸半徑：</strong>policy deployment 可能同時改變多區域路由。分離建立、驗證與部署權限，使用版本控制、同儕審查、測試與可回退版本。</li>
+<li><strong>路由洩漏與 CIDR 重疊：</strong>建立 IPAM 與 CIDR 登錄，使用 routing policy、prefix list、黑洞路由或彙總控制傳播；部署前檢查重疊與更具體路由。</li>
+<li><strong>服務插入被繞過：</strong>確認 segment action、network function group、VPC route、對稱路徑與 appliance mode；封鎖可直接跨 segment 或直連後端的替代入口。</li>
+<li><strong>檢查設備失效造成意外行為：</strong>明確設計 fail-open 或 fail-closed、健康檢查、跨可用區容量與回程路徑，並演練 network function group 不可用。</li>
+<li><strong>共享核心網路責任不清：</strong>網路擁有者控制 core network policy，attachment 擁有者控制自己的 attachment 與 VPC。以 AWS RAM 最小範圍分享並建立接受、刪除與事故責任矩陣。</li>
+<li><strong>長期 Access Key：</strong>維運人員透過 IAM Identity Center、MFA 與短期角色操作；自動化使用工作負載角色，不在政策檔、CI 日誌或文件保存長期金鑰。</li>
+<li><strong>控制面權限過大：</strong>限制 core-network-policy、attachment、route、peering、RAM 與刪除 API；高風險動作搭配權限邊界、SCP、核准與即時告警。</li>
+<li><strong>VPC 公開面未縮小：</strong>Cloud WAN 只提供路由可達性。VPC 仍須以私有子網路、Security Group、NACL、Network Firewall、WAF／Shield 與應用驗證控制公開存取。</li>
+<li><strong>秘密與機敏資料外洩：</strong>credential、Access Key、Secret Key、Token、密碼或 cookie 不得出現在政策描述、標籤、路由名稱、日誌或圖解；必要示例一律使用 [REDACTED]。</li>
+<li><strong>加密邊界誤判：</strong>核心網路不取代端到端 TLS、資料庫加密與應用層保護。資料、備份與日誌依分類使用 KMS，秘密由 Secrets Manager／Parameter Store 管理。</li>
+<li><strong>監控只看流量總量：</strong>以 CloudWatch 監看 packets／bytes dropped、blackhole、no route 與 attachment，CloudTrail 追蹤控制面，Flow Logs 與防火牆日誌還原實際連線。</li>
+<li><strong>地端與跨區復原未驗證：</strong>用不同電信、設備與路徑建立備援；應用資料使用 AWS Backup、原生複寫與跨區副本，定期執行整體切換及還原驗證。</li>
+</ul>
+
+<h2>共同責任邊界</h2>
+<p>AWS 負責 Cloud WAN 受管控制面、core network edge、AWS 全球網路底層基礎設施與服務能力的安全，並提供 global network、core network、segment、attachment、政策、路由、監控與分享整合。AWS 不替客戶決定哪些網路應互通，不驗證應用業務授權，也不替客戶管理地端路由器、電信、VPC 安全規則、資料與復原流程。</p>
+<p>客戶負責 IAM 最小權限、MFA／短期憑證、AWS RAM 分享、segment 與 attachment policy、路由與 CIDR、網路隔離、公開存取、Security Group、NACL、Network Firewall、WAF／Shield、KMS、Secrets Manager／Parameter Store、CloudTrail／CloudWatch、Flow Logs、地端設備、電信備援、資料備份與跨區復原。網路擁有者、attachment 擁有者、應用團隊與地端團隊還須明訂政策、容量、日誌、事故與回退責任。</p>
+
+<h2>建置與驗證可執行檢查清單</h2>
+<ul>
+<li>□ AWS 帳號、Regions、VPC、CIDR、站點、電信、連線、RTO 與 RPO 已盤點。</li>
+<li>□ Cloud WAN 與 Transit Gateway、VPC Lattice、Direct Connect、VPN、SD-WAN 的邊界已確認。</li>
+<li>□ Core network edge Regions、ASN、路由規模與 Service Quotas 已驗證。</li>
+<li>□ Segment 依環境、信任與資料分類隔離，沒有預設全互通設計。</li>
+<li>□ Segment share、靜態路由與黑洞路由已完成正向、反向及拒絕測試。</li>
+<li>□ Attachment policy 不只依不受控標籤，敏感 segment 要求人工接受。</li>
+<li>□ AWS RAM 只分享給核准帳號或組織單位，網路與 attachment 擁有者責任清楚。</li>
+<li>□ VPC attachment 子網路、VPC route table、Security Group 與回程路徑正確。</li>
+<li>□ VPN、Connect、Direct Connect gateway 與 Transit Gateway 路由傳播及 BGP 已驗證。</li>
+<li>□ CIDR 無未處理重疊，路由彙總、prefix list 與 routing policy 行為已測試。</li>
+<li>□ 服務插入流量不能繞過檢查，對稱路由、appliance mode 與失效模式已演練。</li>
+<li>□ 政策建立、驗證、部署、attachment 接受、分享與刪除權限已分離。</li>
+<li>□ 維運使用 IAM Identity Center、MFA、短期憑證與最小權限。</li>
+<li>□ VPC 公開存取、Network Firewall、NACL、WAF／Shield 與應用驗證依風險配置。</li>
+<li>□ KMS、Secrets Manager／Parameter Store 在主要與復原環境可用。</li>
+<li>□ CloudTrail、CloudWatch、Network Manager events、Flow Logs 與防火牆日誌已集中保存。</li>
+<li>□ No route、blackhole、bytes dropped、attachment 與政策變更均有告警責任人。</li>
+<li>□ 成本估算涵蓋 edge、attachment、資料處理、跨區、連線、檢查與日誌。</li>
+<li>□ 單一 attachment、Region、電信、地端設備與檢查 VPC 故障皆完成切換測試。</li>
+<li>□ AWS Backup、原生快照／複寫與跨區應用已完成實際還原及業務驗收。</li>
+<li>□ 程式碼、政策、標籤、公開頁、圖解、日誌與 runbook 沒有 credential、Access Key、Secret Key、Token、密碼或 cookie 值。</li>
+<li>□ 每次新增 Region、segment、attachment、route、ASN 或檢查服務後都重新執行驗證。</li>
+</ul>
+
+<h2>AWS 官方一手來源</h2>
+<ul>
+<li><a href="https://docs.aws.amazon.com/network-manager/latest/cloudwan/" target="_blank" rel="noopener noreferrer">What is AWS Cloud WAN?</a>（查閱：2026-12-05）</li>
+<li><a href="https://docs.aws.amazon.com/network-manager/latest/cloudwan/cloudwan-getting-started.html" target="_blank" rel="noopener noreferrer">Quick start: Create an AWS Cloud WAN global network and core network</a>（查閱：2026-12-05）</li>
+<li><a href="https://docs.aws.amazon.com/network-manager/latest/cloudwan/cloudwan-how-routing-works.html" target="_blank" rel="noopener noreferrer">How routing works in AWS Cloud WAN</a>（查閱：2026-12-05）</li>
+<li><a href="https://docs.aws.amazon.com/network-manager/latest/cloudwan/cloudwan-policies-json.html" target="_blank" rel="noopener noreferrer">Core network policy version parameters</a>（查閱：2026-12-05）</li>
+<li><a href="https://docs.aws.amazon.com/network-manager/latest/cloudwan/cloudwan-policy-attachments.html" target="_blank" rel="noopener noreferrer">Attachment policies</a>（查閱：2026-12-05）</li>
+<li><a href="https://docs.aws.amazon.com/network-manager/latest/cloudwan/cloudwan-create-attachment.html" target="_blank" rel="noopener noreferrer">Attachments in AWS Cloud WAN</a>（查閱：2026-12-05）</li>
+<li><a href="https://docs.aws.amazon.com/network-manager/latest/cloudwan/cloudwan-vpc-attachment.html" target="_blank" rel="noopener noreferrer">VPC attachments in AWS Cloud WAN</a>（查閱：2026-12-05）</li>
+<li><a href="https://docs.aws.amazon.com/network-manager/latest/cloudwan/cloudwan-policy-service-insertion.html" target="_blank" rel="noopener noreferrer">AWS Cloud WAN service insertion</a>（查閱：2026-12-05）</li>
+<li><a href="https://docs.aws.amazon.com/network-manager/latest/cloudwan/cloudwan-routing-policies.html" target="_blank" rel="noopener noreferrer">AWS Cloud WAN routing policies</a>（查閱：2026-12-05）</li>
+<li><a href="https://docs.aws.amazon.com/network-manager/latest/cloudwan/cloudwan-share-network.html" target="_blank" rel="noopener noreferrer">Shared AWS Cloud WAN core network</a>（查閱：2026-12-05）</li>
+<li><a href="https://docs.aws.amazon.com/network-manager/latest/cloudwan/cloudwan-security.html" target="_blank" rel="noopener noreferrer">Authentication and access in AWS Cloud WAN</a>（查閱：2026-12-05）</li>
+<li><a href="https://docs.aws.amazon.com/network-manager/latest/cloudwan/cloudwan-events-metrics.html" target="_blank" rel="noopener noreferrer">AWS Cloud WAN events and metrics</a>（查閱：2026-12-05）</li>
+<li><a href="https://docs.aws.amazon.com/network-manager/latest/cloudwan/cloudwan-quotas.html" target="_blank" rel="noopener noreferrer">AWS Cloud WAN quotas</a>（查閱：2026-12-05）</li>
+<li><a href="https://aws.amazon.com/cloud-wan/pricing/" target="_blank" rel="noopener noreferrer">AWS Cloud WAN pricing</a>（查閱：2026-12-05）</li>
+<li><a href="https://aws.amazon.com/compliance/shared-responsibility-model/" target="_blank" rel="noopener noreferrer">AWS Shared Responsibility Model</a>（查閱：2026-12-05）</li>
+</ul>
+
+<h2>內容說明</h2>
+<p>本文依 2026-12-05 可查閱的 AWS 官方文件整理。Cloud WAN 支援的 Regions、attachment 類型、routing policy、服務插入、SSE 整合、配額、監控與定價可能調整；正式導入前應以目標帳戶與 Region 的最新文件、Service Quotas、Pricing、路由概念驗證、資安與法遵審查、故障演練及變更核准為準。</p>
+</div>
+<nav aria-label="文章導覽" class="mt-10 pt-8 border-t border-white/10 grid sm:grid-cols-2 gap-4"><a class="glass rounded-2xl p-5 block" href="./2026-12-04-amazon-vpc-lattice-basics.html" rel="prev"><span class="muted text-sm">← 上一篇文章</span><strong class="block text-white mt-2">Amazon VPC Lattice：服務網路、身分授權與東西向連線治理</strong></a><span aria-disabled="true" class="glass rounded-2xl p-5 block opacity-60 sm:text-right"><span class="muted text-sm">下一篇文章 →</span><strong class="block text-white mt-2">本系列最新文章</strong></span></nav>
+</article></main>
+<footer class="max-w-5xl mx-auto px-4 pb-12 text-center muted"><p>© 2026 Dr. William · AWS 基礎介紹</p></footer>
+</body></html>
