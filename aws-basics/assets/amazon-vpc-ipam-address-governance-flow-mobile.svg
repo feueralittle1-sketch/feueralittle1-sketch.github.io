@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1320" viewBox="0 0 720 1320" role="img" aria-labelledby="title desc">
+  <title id="title">Amazon VPC IPAM 手機版位址規劃與跨帳號配發流程示意</title>
+  <desc id="desc">企業位址來源與既有資源進入 IPAM private scope，依區域 pools 與配發規則供多帳號 VPC 取得 CIDR，並搭配 IAM、稽核、監控、網路安全和復原控制。</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#071426"/><stop offset="1" stop-color="#10254a"/></linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#ff9900"/><stop offset="1" stop-color="#ffd080"/></linearGradient>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#8fe8ff"/></marker>
+    <style>.t{font-family:Inter,'Noto Sans TC',sans-serif;fill:#f4f8ff}.m{font-family:Inter,'Noto Sans TC',sans-serif;fill:#b7c9e8}.h{font-weight:800}.box{fill:#10233f;stroke:#496888;stroke-width:2}.line{fill:none;stroke:#8fe8ff;stroke-width:4;marker-end:url(#arrow)}</style>
+  </defs>
+  <rect width="720" height="1320" rx="32" fill="url(#bg)"/>
+  <text x="42" y="57" class="t h" font-size="29">Amazon VPC IPAM</text>
+  <text x="42" y="93" class="t h" font-size="24">位址規劃與跨帳號治理</text>
+  <text x="42" y="125" class="m" font-size="16">示意｜管理 CIDR，不取代路由與資料保護</text>
+
+  <rect x="42" y="160" width="196" height="112" rx="20" class="box"/><text x="62" y="194" class="t h" font-size="19">位址來源</text><text x="62" y="224" class="m" font-size="14">IPv4／IPv6／BYOIP</text><text x="62" y="249" class="m" font-size="14">地端與雲端盤點</text>
+  <rect x="262" y="160" width="196" height="112" rx="20" class="box"/><text x="282" y="194" class="t h" font-size="19">治理需求</text><text x="282" y="224" class="m" font-size="14">Region／環境／成長</text><text x="282" y="249" class="m" font-size="14">保留與配額</text>
+  <rect x="482" y="160" width="196" height="112" rx="20" class="box"/><text x="502" y="194" class="t h" font-size="19">資源探索</text><text x="502" y="224" class="m" font-size="14">VPC／Subnet／EIP</text><text x="502" y="249" class="m" font-size="14">重疊與未受管</text>
+  <path d="M140 272V316H300" class="line"/><path d="M360 272V316" class="line"/><path d="M580 272V316H420" class="line"/>
+
+  <rect x="42" y="316" width="636" height="540" rx="28" fill="#0b1930" stroke="#ffb84d" stroke-width="4"/>
+  <rect x="70" y="344" width="580" height="72" rx="18" fill="url(#accent)"/>
+  <text x="360" y="376" text-anchor="middle" fill="#071426" font-family="Inter,'Noto Sans TC',sans-serif" font-size="23" font-weight="900">IPAM Private Scope</text>
+  <text x="360" y="401" text-anchor="middle" fill="#27364d" font-family="Inter,'Noto Sans TC',sans-serif" font-size="14">同一可互通網路的治理邊界</text>
+
+  <rect x="72" y="450" width="576" height="90" rx="20" fill="#132b4e" stroke="#ffb84d" stroke-width="2"/>
+  <text x="96" y="484" class="t h" font-size="20">企業頂層 Pool</text><text x="96" y="515" class="m" font-size="15">集中位址空間＋未來成長保留</text>
+  <path d="M360 540V574" stroke="#8ba6c9" stroke-width="2" stroke-dasharray="8 7"/>
+  <rect x="72" y="574" width="270" height="116" rx="20" fill="#132b4e" stroke="#38bdf8" stroke-width="2"/>
+  <text x="96" y="610" class="t h" font-size="20">台北 Region Pool</text><text x="96" y="642" class="m" font-size="15">Locale／容量告警</text><text x="96" y="669" class="m" font-size="14">Prod／Dev 子池</text>
+  <rect x="378" y="574" width="270" height="116" rx="20" fill="#132b4e" stroke="#a78bfa" stroke-width="2"/>
+  <text x="402" y="610" class="t h" font-size="20">東京 Region Pool</text><text x="402" y="642" class="m" font-size="15">Locale／容量告警</text><text x="402" y="669" class="m" font-size="14">Prod／Dev 子池</text>
+  <rect x="72" y="724" width="576" height="94" rx="20" fill="#132b4e" stroke="#34d399" stroke-width="2"/>
+  <text x="96" y="759" class="t h" font-size="20">Allocation Rules</text><text x="96" y="790" class="m" font-size="15">Netmask／標籤／Auto-import／Compliance</text>
+
+  <path d="M360 856V900" class="line"/>
+  <rect x="42" y="900" width="636" height="178" rx="26" class="box"/>
+  <text x="72" y="940" class="t h" font-size="22">跨帳號配發與觀測</text>
+  <circle cx="82" cy="980" r="9" fill="#ff9900"/><text x="106" y="986" class="m" font-size="16">AWS RAM 最小分享 → IaC 從 Pool 申請 CIDR</text>
+  <circle cx="82" cy="1022" r="9" fill="#8fe8ff"/><text x="106" y="1028" class="m" font-size="16">Overlap／Compliance／Pool 與 Subnet 使用率</text>
+  <circle cx="82" cy="1064" r="9" fill="#34d399"/><text x="106" y="1070" class="m" font-size="16">IP History／CloudTrail／變更告警</text>
+
+  <rect x="42" y="1110" width="636" height="162" rx="26" fill="#0b1930" stroke="#304d70" stroke-width="2"/>
+  <text x="72" y="1150" class="t h" font-size="22">安全與復原門禁</text>
+  <text x="72" y="1185" class="m" font-size="15">IAM 最小權限／MFA／短期角色／KMS／秘密管理</text>
+  <text x="72" y="1217" class="m" font-size="15">SG／NACL／Firewall／最小公開面仍須獨立配置</text>
+  <text x="72" y="1249" class="m" font-size="15">預留跨區 CIDR → 重建 VPC → 還原資料 → 驗證應用</text>
+  <text x="42" y="1302" class="m" font-size="14">IPAM 不取代 AWS Backup、資料複寫或路由故障演練。</text>
+</svg>
