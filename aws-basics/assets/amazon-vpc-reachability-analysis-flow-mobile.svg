@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1320" viewBox="0 0 720 1320" role="img" aria-labelledby="title desc">
+  <title id="title">Amazon VPC Reachability Analyzer 手機版路徑分析流程示意</title>
+  <desc id="desc">定義來源、目的地、協定、連接埠與預期結果，分析路由、安全群組、NACL、防火牆及閘道，再依可達或不可達原因修正、重跑並搭配執行期驗證。</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#071426"/><stop offset="1" stop-color="#10254a"/></linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#ff9900"/><stop offset="1" stop-color="#ffd080"/></linearGradient>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#8fe8ff"/></marker>
+    <style>.t{font-family:Inter,'Noto Sans TC',sans-serif;fill:#f4f8ff}.m{font-family:Inter,'Noto Sans TC',sans-serif;fill:#b7c9e8}.h{font-weight:800}.box{fill:#10233f;stroke:#496888;stroke-width:2}.line{fill:none;stroke:#8fe8ff;stroke-width:4;marker-end:url(#arrow)}</style>
+  </defs>
+  <rect width="720" height="1320" rx="32" fill="url(#bg)"/>
+  <text x="42" y="57" class="t h" font-size="28">VPC Reachability Analyzer</text>
+  <text x="42" y="93" class="t h" font-size="24">路徑分析與組態驗證</text>
+  <text x="42" y="125" class="m" font-size="16">示意｜靜態分析，不傳送探測封包</text>
+
+  <rect x="42" y="160" width="196" height="112" rx="20" class="box"/><text x="62" y="194" class="t h" font-size="19">來源</text><text x="62" y="224" class="m" font-size="14">ENI／Load Balancer</text><text x="62" y="249" class="m" font-size="14">帳號與 VPC</text>
+  <rect x="262" y="160" width="196" height="112" rx="20" class="box"/><text x="282" y="194" class="t h" font-size="19">通訊條件</text><text x="282" y="224" class="m" font-size="14">Protocol／Port</text><text x="282" y="249" class="m" font-size="14">預期結果</text>
+  <rect x="482" y="160" width="196" height="112" rx="20" class="box"/><text x="502" y="194" class="t h" font-size="19">目的地</text><text x="502" y="224" class="m" font-size="14">Database／Endpoint</text><text x="502" y="249" class="m" font-size="14">敏感資產</text>
+  <path d="M140 272V316H300" class="line"/><path d="M360 272V316" class="line"/><path d="M580 272V316H420" class="line"/>
+
+  <rect x="42" y="316" width="636" height="492" rx="28" fill="#0b1930" stroke="#ffb84d" stroke-width="4"/>
+  <rect x="70" y="344" width="580" height="72" rx="18" fill="url(#accent)"/>
+  <text x="360" y="376" text-anchor="middle" fill="#071426" font-family="Inter,'Noto Sans TC',sans-serif" font-size="22" font-weight="900">Reachability Analysis</text>
+  <text x="360" y="401" text-anchor="middle" fill="#27364d" font-family="Inter,'Noto Sans TC',sans-serif" font-size="14">依當時 AWS 網路組態建立模型</text>
+
+  <rect x="72" y="450" width="576" height="86" rx="20" fill="#132b4e" stroke="#38bdf8" stroke-width="2"/>
+  <text x="96" y="484" class="t h" font-size="20">路由與連接</text><text x="96" y="514" class="m" font-size="15">Route／Peering／TGW／NAT／Gateway</text>
+  <rect x="72" y="566" width="576" height="86" rx="20" fill="#132b4e" stroke="#a78bfa" stroke-width="2"/>
+  <text x="96" y="600" class="t h" font-size="20">安全與檢查</text><text x="96" y="630" class="m" font-size="15">Security Group／NACL／Network Firewall</text>
+  <rect x="72" y="682" width="576" height="86" rx="20" fill="#132b4e" stroke="#34d399" stroke-width="2"/>
+  <text x="96" y="716" class="t h" font-size="20">Components＋Explanation Codes</text><text x="96" y="746" class="m" font-size="15">指出允許、阻斷、缺少路由或支援邊界</text>
+
+  <path d="M360 808V852" class="line"/>
+  <rect x="42" y="852" width="636" height="214" rx="26" class="box"/>
+  <text x="72" y="892" class="t h" font-size="22">分析結果與閉環</text>
+  <circle cx="82" cy="934" r="9" fill="#34d399"/><text x="106" y="940" class="m" font-size="16">Reachable：核對是否符合網路意圖</text>
+  <circle cx="82" cy="978" r="9" fill="#fb7185"/><text x="106" y="984" class="m" font-size="16">Not reachable：定位阻斷或錯誤組態</text>
+  <circle cx="82" cy="1022" r="9" fill="#8fe8ff"/><text x="106" y="1028" class="m" font-size="16">修正 IaC／規則／路由後重新分析</text>
+
+  <rect x="42" y="1100" width="636" height="170" rx="26" fill="#0b1930" stroke="#304d70" stroke-width="2"/>
+  <text x="72" y="1140" class="t h" font-size="22">安全與執行期門禁</text>
+  <text x="72" y="1175" class="m" font-size="15">預期可達＋不可達＋反向 Path</text>
+  <text x="72" y="1207" class="m" font-size="15">IAM／MFA／CloudTrail／KMS／秘密管理</text>
+  <text x="72" y="1239" class="m" font-size="15">Flow Logs／DNS／TLS／應用健康／復原驗證</text>
+  <text x="42" y="1302" class="m" font-size="14">組態變更或跨區重建後，必須重新執行分析。</text>
+</svg>

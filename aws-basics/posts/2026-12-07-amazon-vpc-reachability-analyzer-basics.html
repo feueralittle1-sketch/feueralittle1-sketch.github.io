@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AWS 基礎介紹｜Amazon VPC Reachability Analyzer：路徑分析與網路組態驗證</title>
+  <meta name="description" content="理解 Amazon VPC Reachability Analyzer 的路徑模型、可達與不可達分析、跨帳號驗證、成本、安全控制與共同責任。" />
+  <link rel="canonical" href="https://www.2gwine.com/aws-basics/posts/2026-12-07-amazon-vpc-reachability-analyzer-basics.html" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="Amazon VPC Reachability Analyzer：路徑分析與網路組態驗證" />
+  <meta property="og:description" content="從 source、destination、path component 與 explanation code，理解 VPC 網路路徑驗證、安全風險與責任邊界。" />
+  <meta property="og:url" content="https://www.2gwine.com/aws-basics/posts/2026-12-07-amazon-vpc-reachability-analyzer-basics.html" />
+  <meta property="og:image" content="https://www.2gwine.com/aws-basics/assets/amazon-vpc-reachability-analysis-flow.svg" />
+  <meta property="article:published_time" content="2026-12-07T21:30:00+08:00" />
+  <meta property="article:author" content="Dr. William" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Amazon VPC Reachability Analyzer：路徑分析與網路組態驗證" />
+  <meta name="twitter:description" content="掌握路徑定義、組態模型、阻斷原因、跨帳號分析、持續驗證與共同責任。" />
+  <meta name="twitter:image" content="https://www.2gwine.com/aws-basics/assets/amazon-vpc-reachability-analysis-flow.svg" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>body{margin:0;color:#e6eefc;background:radial-gradient(circle at 15% 5%,rgba(255,153,0,.11),transparent 24%),linear-gradient(180deg,#07111f,#0b1730 42%,#050c18);font-family:"Inter","Noto Sans TC",system-ui,sans-serif;overflow-x:hidden}.glass{background:rgba(13,26,46,.76);border:1px solid rgba(255,255,255,.09);box-shadow:0 16px 60px rgba(0,0,0,.25);backdrop-filter:blur(20px)}.prose p,.prose li{color:#c6d4eb;line-height:1.9}.prose h2{font-size:1.75rem;line-height:1.3;margin-top:2.4rem;margin-bottom:1rem;color:#fff;font-weight:800}.prose h3{font-size:1.2rem;margin-top:1.6rem;margin-bottom:.7rem;color:#ffcb8a;font-weight:800}.prose ul,.prose ol{padding-left:1.4rem}.prose ul{list-style:disc}.prose ol{list-style:decimal}.prose strong{color:#fff}.muted{color:#a8bad8}.chip{border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.05)}a{color:#8fe8ff;overflow-wrap:anywhere}.diagram{background:#081426;border:1px solid rgba(255,255,255,.1)}.diagram img{max-height:1420px;object-fit:contain}.warning{border-left:4px solid #fb7185;background:rgba(251,113,133,.09)}code{overflow-wrap:anywhere}@media(max-width:640px){.prose h2{font-size:1.45rem}.diagram{padding:.35rem!important}.diagram img{max-height:none}}</style>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Amazon VPC Reachability Analyzer：路徑分析與網路組態驗證","description":"理解 Amazon VPC Reachability Analyzer 的路徑模型、可達與不可達分析、跨帳號驗證、成本、安全控制與共同責任。","datePublished":"2026-12-07T21:30:00+08:00","dateModified":"2026-12-07T21:30:00+08:00","inLanguage":"zh-Hant","author":{"@type":"Person","name":"Dr. William"},"publisher":{"@type":"Person","name":"Dr. William"},"mainEntityOfPage":"https://www.2gwine.com/aws-basics/posts/2026-12-07-amazon-vpc-reachability-analyzer-basics.html","image":"https://www.2gwine.com/aws-basics/assets/amazon-vpc-reachability-analysis-flow.svg","isPartOf":{"@type":"CollectionPage","name":"AWS 基礎介紹","url":"https://www.2gwine.com/aws-basics/"}}</script>
+  <link rel="prev" href="./2026-12-06-amazon-vpc-ipam-basics.html" />
+</head>
+<body>
+<header class="max-w-5xl mx-auto px-4 pt-6"><nav aria-label="主要導覽" class="glass rounded-2xl px-5 py-4 flex flex-wrap justify-between gap-3"><a class="font-bold text-white no-underline" href="../../index.html">Dr. William</a><a href="../index.html">AWS 基礎介紹</a></nav></header>
+<main class="max-w-5xl mx-auto px-4 py-10"><article class="glass rounded-3xl p-5 sm:p-8 md:p-12">
+<div class="flex flex-wrap gap-2 mb-5"><span class="chip rounded-full px-3 py-1 text-sm">AWS 基礎介紹</span><span class="chip rounded-full px-3 py-1 text-sm">網路驗證</span><span class="chip rounded-full px-3 py-1 text-sm">2026-12-07</span></div>
+<h1 class="text-4xl md:text-6xl font-black leading-tight my-5">Amazon VPC Reachability Analyzer：路徑分析與網路組態驗證</h1>
+<p class="text-xl leading-9 muted">Amazon VPC Reachability Analyzer 以 AWS 網路組態建立模型，判斷指定來源與目的地之間是否存在可達路徑，並指出造成允許或阻斷的元件。它適合部署前驗證與故障定位，但不會傳送封包，也不取代即時流量監控、應用測試、威脅偵測或災難復原演練。</p>
+<p class="mt-5 muted">作者：Dr. William｜查閱與發布：2026-12-07</p>
+<div class="prose max-w-none mt-10">
+<div class="warning rounded-2xl p-5"><strong>分析邊界提醒：</strong>Reachability Analyzer 回答的是「依目前支援的 AWS 組態模型，這條單向路徑是否可達」，不是「應用現在一定正常」或「網路一定安全」。分析成功不代表服務健康、DNS 正確、TLS 有效、身分授權正確或回程路徑可用；分析失敗也可能來自不受支援的資源或跨越分析邊界。</div>
+
+<h2>服務定位</h2>
+<p><strong>Amazon VPC Reachability Analyzer</strong> 是 Amazon VPC 的靜態組態分析功能。使用者建立 path，指定 source、destination、通訊協定與連接埠；服務分析 route table、Security Group、Network ACL、Internet Gateway、NAT Gateway、Transit Gateway、VPC peering、VPC endpoint、Network Firewall 等支援元件，回傳 reachable 或 not reachable，並列出 path components 與 explanation codes。</p>
+<p>它不在來源與目的地之間送出探測封包，因此不需要在執行個體安裝代理程式，也不依賴工作負載當下是否運作。這使它適合在正式流量出現前驗證網路意圖，也能在事件中縮小錯誤組態範圍；但作業系統防火牆、應用程式監聽、DNS、憑證、資料庫權限、第三方設備內部政策與實際封包遺失仍須用其他方法驗證。</p>
+
+<h2>核心概念</h2>
+<div class="grid md:grid-cols-2 gap-4">
+<section class="chip rounded-2xl p-5"><h3 class="mt-0">Path 與分析範圍</h3><ul>
+<li><strong>Source／Destination：</strong>由支援的 AWS 網路資源或 IP 位址代表路徑起點與終點。</li>
+<li><strong>Protocol／Port：</strong>以 TCP、UDP 等通訊條件界定分析；來源與目的連接埠設定會影響規則比對。</li>
+<li><strong>Forward path：</strong>分析是單向的；需要雙向通訊時，應另建反向 path 驗證回程。</li>
+<li><strong>Middlebox：</strong>路徑可納入支援的防火牆、負載平衡、NAT、Transit Gateway 或其他中介元件。</li>
+<li><strong>Same Region：</strong>來源與目的地必須位於同一 Region；跨 Region 應拆分成可驗證的區段。</li>
+</ul></section>
+<section class="chip rounded-2xl p-5"><h3 class="mt-0">結果與證據</h3><ul>
+<li><strong>Reachable：</strong>模型找到符合條件的路徑，並列出沿途元件與允許原因。</li>
+<li><strong>Not reachable：</strong>模型找不到可達路徑，並指出阻斷、缺少路由或不符合條件的元件。</li>
+<li><strong>Explanation code：</strong>說明 route、Security Group、NACL、attachment 或其他組態如何影響結果。</li>
+<li><strong>Analysis snapshot：</strong>每次執行依當時組態產生結果；組態變更後必須重新分析。</li>
+<li><strong>Cross-account：</strong>可透過 AWS Organizations 與受信任存取分析組織內支援的跨帳號路徑。</li>
+</ul></section>
+</div>
+
+<h2>適合與不適合的使用情境</h2>
+<h3>適合的情境</h3><ul>
+<li>部署前確認應用子網路能否連到資料庫、內部服務、負載平衡器或 VPC endpoint。</li>
+<li>驗證 private subnet 不會經非預期路徑直接抵達 Internet Gateway，或管理端口不對未授權來源可達。</li>
+<li>定位 route table、Security Group、NACL、Transit Gateway、peering、NAT 或 Network Firewall 的組態錯誤。</li>
+<li>在多帳號環境建立標準 paths，於網路變更後重新分析，作為變更驗證與稽核證據。</li>
+<li>確認指定 middlebox 確實位於必要流量路徑中，降低繞過檢查設備的風險。</li>
+</ul>
+<h3>不適合或不能單獨完成</h3><ul>
+<li>需要量測延遲、抖動、吞吐、封包遺失或即時連線品質；應搭配 CloudWatch、VPC Flow Logs、Network Manager Infrastructure Performance 或應用監控。</li>
+<li>需要驗證服務是否正在監聽、DNS 是否解析、TLS 憑證是否有效、HTTP 回應是否正確或資料庫登入是否成功。</li>
+<li>流量經過不受支援的第三方虛擬設備、地端網路或外部網際網路，且其內部政策無法由 AWS 組態模型判讀。</li>
+<li>只驗證正向路徑卻把結果當成雙向連線保證；有狀態與無狀態控制、非對稱路由都必須納入反向分析。</li>
+<li>希望服務自動修正錯誤規則；Reachability Analyzer 提供分析，不會替客戶修改路由或安全控制。</li>
+</ul>
+
+<h2>示意故事案例：私有應用到資料庫的發布前驗證</h2>
+<p><strong>以下為示意案例，不代表特定企業或正式部署。</strong> 一個訂單平台將 Web 入口放在 Application Load Balancer 後方，應用執行於私有子網路，資料庫位於獨立資料子網路。平台團隊要求應用只能透過 TCP 5432 連到資料庫，管理者只能經受控維運路徑登入，資料庫不得從網際網路或其他開發帳號直接抵達。</p>
+<p>團隊建立多組 Reachability Analyzer paths：應用 ENI 到資料庫 ENI 的 5432 路徑應為 reachable；Internet Gateway 到資料庫、開發 VPC 到正式資料庫及一般辦公網段到管理端口的路徑應為 not reachable；另建立資料庫回到應用的反向路徑，避免只檢查單向組態。分析結果與變更單一起保存，網路 IaC 更新後重新執行。</p>
+<p>Reachability Analyzer 發現應用子網路 route table 正確，但資料庫 Security Group 仍引用已淘汰的共用 Security Group，造成不必要的跨服務可達性。團隊縮小規則、重新分析，並以 VPC Flow Logs、CloudTrail、CloudWatch 與實際應用健康檢查補足靜態分析看不到的執行期證據。</p>
+
+<figure class="diagram rounded-2xl p-3 sm:p-5 my-7"><picture><source media="(max-width: 640px)" srcset="../assets/amazon-vpc-reachability-analysis-flow-mobile.svg" /><img class="w-full h-auto mx-auto" loading="lazy" src="../assets/amazon-vpc-reachability-analysis-flow.svg" alt="示意：Amazon VPC Reachability Analyzer 以來源、目的地、協定與連接埠分析路由、安全群組、NACL、防火牆與閘道，輸出可達或不可達結果並進入修正與重新驗證流程" /></picture><figcaption class="muted text-sm mt-3 px-2 pb-2">原創示意圖：先定義預期可達與預期不可達路徑，再以分析結果、組態修正、執行期觀測與反向路徑驗證形成閉環。</figcaption></figure>
+
+<h2>建置或運作流程</h2>
+<ol>
+<li>盤點應用資料流、帳號、Regions、VPC、子網路、ENI、負載平衡器、Transit Gateway、peering、端點、防火牆、路由與外部依賴。</li>
+<li>把網路意圖寫成清楚條件：誰能連到誰、使用何種 protocol／port、哪些路徑必須通過檢查元件、哪些路徑必須被阻斷。</li>
+<li>確認來源與目的地位於同一 Region，且沿途資源在 Reachability Analyzer 支援範圍；跨 Region 或地端路徑拆成多個驗證區段。</li>
+<li>建立 path，明確指定 source、destination、protocol、destination port，必要時指定 source port 或中介元件。</li>
+<li>對應用必要流量建立「預期可達」分析，對網際網路、未授權帳號、管理端口與敏感子網路建立「預期不可達」分析。</li>
+<li>另建反向 path，驗證回程路由、NACL、跨網路 attachment 與可能的非對稱路徑。</li>
+<li>執行分析並閱讀 path components、explanations 與阻斷元件，不只查看 reachable／not reachable 結論。</li>
+<li>修正 route table、Security Group、NACL、Transit Gateway route、endpoint policy、Network Firewall 或其他實際錯誤組態。</li>
+<li>重新分析並保存變更前後結果；每次網路 IaC、帳號共享或防火牆政策變更後重新驗證。</li>
+<li>跨帳號使用時，透過 AWS Organizations、受信任存取與必要委派範圍建立治理，避免為分析授予過寬讀取權限。</li>
+<li>人員使用 IAM Identity Center、MFA 與短期角色；自動化使用工作負載角色與最小權限，不建立長期 Access Key。</li>
+<li>以 CloudTrail 記錄 path 與 analysis 控制面操作，CloudWatch 與 VPC Flow Logs 補足執行期觀測；敏感資料與日誌依分類使用 KMS。</li>
+<li>credential、Access Key、Secret Key、Token、密碼或 cookie 不寫入 path tag、描述、IaC、工單或公開圖解；秘密交由 Secrets Manager 或 Parameter Store。</li>
+<li>將分析納入變更、事件、備份還原與跨區復原演練；復原環境必須重新驗證路由與安全邊界。</li>
+</ol>
+
+<h2>成本、可用性與維運考量</h2>
+<p>Reachability Analyzer 依執行的 connectivity analysis 計費。建立 path 本身不等於持續監控；每次手動、排程或自動重新分析都可能產生費用。正式估算應以查閱當日 Amazon VPC Pricing、path 數量、變更頻率、Regions、帳號數、CI/CD 執行次數及重複分析策略為準，並避免對未變更組態無限制輪詢。</p>
+<p>此服務為組態分析工具，不位於工作負載資料平面。Reachability Analyzer 本身的分析結果不會提高或降低應用可用性，也不會替流量容錯。多可用區路由、負載平衡、NAT、Transit Gateway、DNS、應用重試、資料複寫、AWS Backup、RTO 與 RPO 仍須獨立設計及測試。</p>
+<p>維運上應把 paths 當成可管理的驗證資產：使用一致命名、標籤、責任人、預期結果、變更單與失敗處置流程。支援資源、分析配額、Organizations 整合、Region 可用性與 pricing 可能調整；自動化前要檢查 Service Quotas 與 API 錯誤處理。</p>
+
+<h2>Reachability Analyzer 特有資安風險與控制</h2>
+<ul>
+<li><strong>把 reachable 誤當安全：</strong>可達只代表組態容許路徑，不代表來源受信任、應用授權正確或資料已加密。必須另做身分、TLS、應用與資料層測試。</li>
+<li><strong>只驗證允許路徑：</strong>沒有建立預期不可達的負面測試，會漏掉 Internet Gateway、跨帳號、管理端口或旁路網段的暴露。敏感資產應同時維護正向與負向 paths。</li>
+<li><strong>只看單向結果：</strong>NACL、路由與中介設備可能造成回程失敗或非對稱。建立反向 path，並用實際健康檢查與 flow logs 驗證。</li>
+<li><strong>支援邊界形成假陰性或假安心：</strong>第三方 appliance、地端設備或不受支援元件的內部政策不一定可見。文件化分析邊界，對缺口使用封包測試與設備日誌。</li>
+<li><strong>跨帳號可視性過寬：</strong>分析角色可能讀取組織網路拓撲。只啟用必要 Organizations trusted access，以 SCP、permission boundary、最小權限與定期盤點限制使用者。</li>
+<li><strong>組態快照過期：</strong>舊分析不代表目前狀態。網路 IaC、Security Group、NACL、route、attachment 或 firewall policy 變更後必須重新分析。</li>
+<li><strong>中介檢查遭繞過：</strong>只驗證端到端可達，卻未指定或檢查必要 middlebox，可能接受繞過防火牆的路徑。將檢查元件納入路徑意圖與圖解。</li>
+<li><strong>最小權限不足：</strong>分離建立 path、執行分析、讀取結果與刪除資源的權限；人員採 MFA／短期憑證，自動化採角色，不保存長期金鑰。</li>
+<li><strong>公開存取未被持續治理：</strong>Reachability Analyzer 不會自動關閉公開 IP、Internet Gateway 或 0.0.0.0/0 規則。持續使用私有子網路、Block Public Access、Security Group、NACL、WAF／Shield 與 Network Firewall。</li>
+<li><strong>日誌與拓撲外洩：</strong>分析結果可揭露資源 ID、路由、安全規則與網路結構。限制結果存取，CloudTrail、Flow Logs 與匯出證據依資料分類加密與保存。</li>
+<li><strong>秘密進入描述或自動化：</strong>credential、Access Key、Secret Key、Token、密碼或 cookie 不得寫入 path 名稱、tag、IaC、日誌或公開頁；必要示例一律使用 [REDACTED]。</li>
+<li><strong>復原網路未重新驗證：</strong>備份成功不代表復原 Region 的路徑正確。跨區重建後重新執行必要與禁止 paths，並完成應用與資料還原驗收。</li>
+</ul>
+
+<h2>共同責任邊界</h2>
+<p>AWS 負責 Reachability Analyzer 受管服務、底層基礎設施、安全與可用性，並維護支援 AWS 網路資源的組態模型、path analysis、path components 與 explanation codes。AWS 不替客戶定義合法資料流、判斷業務授權、修正規則、驗證第三方設備內部政策、測試應用健康或設計災難復原。</p>
+<p>客戶負責來源與目的地選擇、預期可達／不可達條件、正反向 paths、IAM 最小權限、MFA／短期憑證、Organizations trusted access、網路隔離、公開存取、route、Security Group、NACL、Network Firewall、KMS、Secrets Manager／Parameter Store、CloudTrail／CloudWatch、VPC Flow Logs、資料備份與跨區復原。網路、平台、資安與應用團隊還須明訂分析結果的核准、例外、修正與事件責任。</p>
+
+<h2>建置與驗證可執行檢查清單</h2>
+<ul>
+<li>□ 應用資料流、帳號、Regions、VPC、子網路、ENI、閘道、attachments 與 middleboxes 已盤點。</li>
+<li>□ 每條 path 都有明確的 source、destination、protocol、port、預期結果與責任人。</li>
+<li>□ 來源與目的地位於同一 Region，沿途元件支援狀態已查證。</li>
+<li>□ 必要業務流量建立預期可達 paths，敏感資產建立預期不可達 paths。</li>
+<li>□ 重要連線已建立反向 path，不以單向分析代替雙向驗證。</li>
+<li>□ 管理端口、資料庫、內部 API、VPC endpoints 與 Internet Gateway 暴露均有負面測試。</li>
+<li>□ 必須經過的 Network Firewall、Transit Gateway 或其他 middlebox 已納入路徑意圖。</li>
+<li>□ Route table、Security Group、NACL、peering、NAT、endpoint policy 與 attachment 結果逐項核對。</li>
+<li>□ 不受支援元件、地端與第三方設備的驗證缺口已有替代測試與日誌來源。</li>
+<li>□ 跨帳號 trusted access 僅涵蓋必要組織範圍，讀取網路拓撲權限採最小化。</li>
+<li>□ 維運人員使用 IAM Identity Center、MFA 與短期角色，自動化不使用長期 Access Key。</li>
+<li>□ Path 建立、分析、讀取與刪除權限已分離，高風險變更有核准與告警。</li>
+<li>□ 網路 IaC 或政策變更後自動或人工重新分析，舊結果不作為永久證據。</li>
+<li>□ CloudTrail 已記錄 Reachability Analyzer 與相關 VPC 控制面操作。</li>
+<li>□ CloudWatch、VPC Flow Logs 與應用健康檢查已補足靜態模型看不到的執行期狀態。</li>
+<li>□ 公開 IP、0.0.0.0/0、Internet Gateway、Security Group、NACL、WAF／Shield 與 Network Firewall 已獨立審查。</li>
+<li>□ 日誌與匯出證據依分類使用 KMS，秘密由 Secrets Manager／Parameter Store 管理。</li>
+<li>□ 成本估算涵蓋分析次數、paths、帳號、Regions、CI/CD 與重試策略。</li>
+<li>□ Service Quotas、API 錯誤、分析失敗與不支援元件的處置流程已測試。</li>
+<li>□ 復原 Region 已重建必要 paths，AWS Backup／資料複寫還原後完成網路與應用驗收。</li>
+<li>□ 程式碼、tag、公開頁、圖解、工單與日誌沒有 credential、Access Key、Secret Key、Token、密碼或 cookie 值。</li>
+</ul>
+
+<h2>AWS 官方一手來源</h2>
+<ul>
+<li><a href="https://docs.aws.amazon.com/vpc/latest/reachability/what-is-reachability-analyzer.html" target="_blank" rel="noopener noreferrer">What is Reachability Analyzer?</a>（查閱：2026-12-07）</li>
+<li><a href="https://docs.aws.amazon.com/vpc/latest/reachability/how-reachability-analyzer-works.html" target="_blank" rel="noopener noreferrer">How Reachability Analyzer works</a>（查閱：2026-12-07）</li>
+<li><a href="https://docs.aws.amazon.com/vpc/latest/reachability/getting-started.html" target="_blank" rel="noopener noreferrer">Getting started with Reachability Analyzer</a>（查閱：2026-12-07）</li>
+<li><a href="https://docs.aws.amazon.com/vpc/latest/reachability/considerations.html" target="_blank" rel="noopener noreferrer">Considerations</a>（查閱：2026-12-07）</li>
+<li><a href="https://docs.aws.amazon.com/vpc/latest/reachability/explanation-codes.html" target="_blank" rel="noopener noreferrer">Reachability Analyzer explanation codes</a>（查閱：2026-12-07）</li>
+<li><a href="https://docs.aws.amazon.com/vpc/latest/reachability/reachability-analyzer-cross-account.html" target="_blank" rel="noopener noreferrer">Cross-account analyses for Reachability Analyzer</a>（查閱：2026-12-07）</li>
+<li><a href="https://docs.aws.amazon.com/vpc/latest/reachability/identity-access-management.html" target="_blank" rel="noopener noreferrer">Identity and access management for Reachability Analyzer</a>（查閱：2026-12-07）</li>
+<li><a href="https://docs.aws.amazon.com/vpc/latest/reachability/security.html" target="_blank" rel="noopener noreferrer">Security in Reachability Analyzer</a>（查閱：2026-12-07）</li>
+<li><a href="https://docs.aws.amazon.com/vpc/latest/reachability/logging-using-cloudtrail.html" target="_blank" rel="noopener noreferrer">Logging Reachability Analyzer API calls using AWS CloudTrail</a>（查閱：2026-12-07）</li>
+<li><a href="https://docs.aws.amazon.com/vpc/latest/reachability/quotas.html" target="_blank" rel="noopener noreferrer">Quotas for Reachability Analyzer</a>（查閱：2026-12-07）</li>
+<li><a href="https://aws.amazon.com/vpc/pricing/" target="_blank" rel="noopener noreferrer">Amazon VPC Pricing</a>（查閱：2026-12-07）</li>
+<li><a href="https://aws.amazon.com/compliance/shared-responsibility-model/" target="_blank" rel="noopener noreferrer">AWS Shared Responsibility Model</a>（查閱：2026-12-07）</li>
+</ul>
+
+<h2>內容說明</h2>
+<p>本文依 2026-12-07 可查閱的 AWS 官方文件整理。支援資源、Regions、跨帳號能力、explanation codes、Service Quotas 與 connectivity analysis 定價可能調整；正式導入前應以目標帳戶與 Region 的最新文件、Pricing、組織政策、網路 IaC、資安與法遵審查、執行期觀測及復原演練為準。</p>
+</div>
+<nav aria-label="文章導覽" class="mt-10 pt-8 border-t border-white/10 grid sm:grid-cols-2 gap-4"><a class="glass rounded-2xl p-5 block" href="./2026-12-06-amazon-vpc-ipam-basics.html" rel="prev"><span class="muted text-sm">← 上一篇文章</span><strong class="block text-white mt-2">Amazon VPC IPAM：位址規劃、CIDR 配發與跨帳號治理</strong></a><span aria-disabled="true" class="glass rounded-2xl p-5 block opacity-60 sm:text-right"><span class="muted text-sm">下一篇文章 →</span><strong class="block text-white mt-2">本系列最新文章</strong></span></nav>
+</article></main>
+<footer class="max-w-5xl mx-auto px-4 pb-12 text-center muted"><p>© 2026 Dr. William · AWS 基礎介紹</p></footer>
+</body></html>
