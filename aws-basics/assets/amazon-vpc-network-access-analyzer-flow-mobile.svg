@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1320" viewBox="0 0 720 1320" role="img" aria-labelledby="title desc">
+  <title id="title">Amazon VPC Network Access Analyzer 手機版網路存取範圍分析流程示意</title>
+  <desc id="desc">將隔離與公開存取要求轉成 MatchPaths 與 ExcludePaths，分析帳號及區域內的網路介面，檢視 findings、修正組態並在變更後重新驗證。</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#061426"/><stop offset="1" stop-color="#102b50"/></linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#ff9900"/><stop offset="1" stop-color="#ffd48a"/></linearGradient>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#8fe8ff"/></marker>
+    <style>.t{font-family:Inter,'Noto Sans TC',sans-serif;fill:#f4f8ff}.m{font-family:Inter,'Noto Sans TC',sans-serif;fill:#b7c9e8}.h{font-weight:800}.box{fill:#10233f;stroke:#496888;stroke-width:2}.line{fill:none;stroke:#8fe8ff;stroke-width:4;marker-end:url(#arrow)}</style>
+  </defs>
+  <rect width="720" height="1320" rx="32" fill="url(#bg)"/>
+  <text x="42" y="55" class="t h" font-size="27">VPC Network Access Analyzer</text>
+  <text x="42" y="92" class="t h" font-size="23">網路存取範圍分析</text>
+  <text x="42" y="124" class="m" font-size="16">示意｜靜態分析，不傳送探測封包</text>
+
+  <rect x="42" y="158" width="636" height="154" rx="24" class="box"/>
+  <text x="70" y="196" class="t h" font-size="21">1. 定義治理需求與分析條件</text>
+  <text x="70" y="232" class="m" font-size="16">隔離／公開存取／受信任來源／必要中介控制</text>
+  <text x="70" y="264" class="m" font-size="16">資源 ID／類型／標籤／CIDR／Protocol／Port</text>
+  <text x="70" y="294" class="m" font-size="15">為例外指定 Owner、期限與核准證據</text>
+  <path d="M360 312V352" class="line"/>
+
+  <rect x="42" y="352" width="636" height="458" rx="28" fill="#0b1930" stroke="#ffb84d" stroke-width="4"/>
+  <rect x="70" y="380" width="580" height="72" rx="18" fill="url(#accent)"/>
+  <text x="360" y="412" text-anchor="middle" fill="#071426" font-family="Inter,'Noto Sans TC',sans-serif" font-size="22" font-weight="900">Network Access Scope</text>
+  <text x="360" y="437" text-anchor="middle" fill="#27364d" font-family="Inter,'Noto Sans TC',sans-serif" font-size="14">依目前網路組態建立模型</text>
+  <rect x="72" y="486" width="576" height="116" rx="20" fill="#30253c" stroke="#fb7185" stroke-width="2"/>
+  <text x="98" y="522" class="t h" font-size="21">MatchPaths</text>
+  <text x="98" y="554" class="m" font-size="16">描述要找出的潛在違規路徑</text>
+  <text x="98" y="582" class="m" font-size="15">例：Internet Gateway → 非核准 ENI</text>
+  <rect x="72" y="632" width="576" height="116" rx="20" fill="#17354a" stroke="#38bdf8" stroke-width="2"/>
+  <text x="98" y="668" class="t h" font-size="21">ExcludePaths</text>
+  <text x="98" y="700" class="m" font-size="16">排除有文件與期限的核准例外</text>
+  <text x="98" y="728" class="m" font-size="15">例：受控公開 Web 入口</text>
+  <text x="360" y="782" text-anchor="middle" class="m" font-size="15">分析帳號與 Region 內所有網路介面</text>
+  <path d="M360 810V852" class="line"/>
+
+  <rect x="42" y="852" width="636" height="214" rx="26" class="box"/>
+  <text x="72" y="892" class="t h" font-size="22">2. 檢視 Findings 與代表路徑</text>
+  <circle cx="82" cy="934" r="9" fill="#fb7185"/><text x="106" y="940" class="m" font-size="16">有 finding：修正、核准例外或記錄誤報</text>
+  <circle cx="82" cy="978" r="9" fill="#34d399"/><text x="106" y="984" class="m" font-size="16">無 finding：不等於零風險或服務可用</text>
+  <circle cx="82" cy="1022" r="9" fill="#8fe8ff"/><text x="106" y="1028" class="m" font-size="16">組態變更後重新執行並保存證據</text>
+
+  <rect x="42" y="1100" width="636" height="170" rx="26" fill="#0b1930" stroke="#304d70" stroke-width="2"/>
+  <text x="72" y="1140" class="t h" font-size="22">3. 補足執行期與復原驗證</text>
+  <text x="72" y="1175" class="m" font-size="15">最小權限／MFA／短期角色／CloudTrail</text>
+  <text x="72" y="1207" class="m" font-size="15">Flow Logs／CloudWatch／連線測試／KMS</text>
+  <text x="72" y="1239" class="m" font-size="15">備份還原與跨區重建後重新分析</text>
+  <text x="42" y="1302" class="m" font-size="14">範圍條件與例外過寬，都可能掩蓋真正的暴露路徑。</text>
+</svg>

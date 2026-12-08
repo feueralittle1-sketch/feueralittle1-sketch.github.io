@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AWS 基礎介紹｜Amazon VPC Network Access Analyzer：網路存取範圍與暴露路徑分析</title>
+  <meta name="description" content="理解 Amazon VPC Network Access Analyzer 的 Network Access Scope、MatchPaths、ExcludePaths、findings、成本、安全控制與共同責任。" />
+  <link rel="canonical" href="https://www.2gwine.com/aws-basics/posts/2026-12-08-amazon-vpc-network-access-analyzer-basics.html" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="Amazon VPC Network Access Analyzer：網路存取範圍與暴露路徑分析" />
+  <meta property="og:description" content="以 Network Access Scope 將網路安全需求轉成可重複執行的潛在暴露與隔離分析。" />
+  <meta property="og:url" content="https://www.2gwine.com/aws-basics/posts/2026-12-08-amazon-vpc-network-access-analyzer-basics.html" />
+  <meta property="og:image" content="https://www.2gwine.com/aws-basics/assets/amazon-vpc-network-access-analyzer-flow.svg" />
+  <meta property="article:published_time" content="2026-12-08T21:30:00+08:00" />
+  <meta property="article:author" content="Dr. William" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Amazon VPC Network Access Analyzer：網路存取範圍與暴露路徑分析" />
+  <meta name="twitter:description" content="掌握 MatchPaths、ExcludePaths、findings、例外治理、持續驗證與共同責任。" />
+  <meta name="twitter:image" content="https://www.2gwine.com/aws-basics/assets/amazon-vpc-network-access-analyzer-flow.svg" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>body{margin:0;color:#e6eefc;background:radial-gradient(circle at 15% 5%,rgba(255,153,0,.11),transparent 24%),linear-gradient(180deg,#07111f,#0b1730 42%,#050c18);font-family:"Inter","Noto Sans TC",system-ui,sans-serif;overflow-x:hidden}.glass{background:rgba(13,26,46,.76);border:1px solid rgba(255,255,255,.09);box-shadow:0 16px 60px rgba(0,0,0,.25);backdrop-filter:blur(20px)}.prose p,.prose li{color:#c6d4eb;line-height:1.9}.prose h2{font-size:1.75rem;line-height:1.3;margin-top:2.4rem;margin-bottom:1rem;color:#fff;font-weight:800}.prose h3{font-size:1.2rem;margin-top:1.6rem;margin-bottom:.7rem;color:#ffcb8a;font-weight:800}.prose ul,.prose ol{padding-left:1.4rem}.prose ul{list-style:disc}.prose ol{list-style:decimal}.prose strong{color:#fff}.muted{color:#a8bad8}.chip{border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.05)}a{color:#8fe8ff;overflow-wrap:anywhere}.diagram{background:#081426;border:1px solid rgba(255,255,255,.1)}.diagram img{max-height:1420px;object-fit:contain}.warning{border-left:4px solid #fb7185;background:rgba(251,113,133,.09)}code{overflow-wrap:anywhere}@media(max-width:640px){.prose h2{font-size:1.45rem}.diagram{padding:.35rem!important}.diagram img{max-height:none}}</style>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Amazon VPC Network Access Analyzer：網路存取範圍與暴露路徑分析","description":"理解 Amazon VPC Network Access Analyzer 的 Network Access Scope、MatchPaths、ExcludePaths、findings、成本、安全控制與共同責任。","datePublished":"2026-12-08T21:30:00+08:00","dateModified":"2026-12-08T21:30:00+08:00","inLanguage":"zh-Hant","author":{"@type":"Person","name":"Dr. William"},"publisher":{"@type":"Person","name":"Dr. William"},"mainEntityOfPage":"https://www.2gwine.com/aws-basics/posts/2026-12-08-amazon-vpc-network-access-analyzer-basics.html","image":"https://www.2gwine.com/aws-basics/assets/amazon-vpc-network-access-analyzer-flow.svg","isPartOf":{"@type":"CollectionPage","name":"AWS 基礎介紹","url":"https://www.2gwine.com/aws-basics/"}}</script>
+
+  <link rel="prev" href="./2026-12-07-amazon-vpc-reachability-analyzer-basics.html" />
+</head>
+<body>
+<header class="max-w-5xl mx-auto px-4 pt-6"><nav aria-label="主要導覽" class="glass rounded-2xl px-5 py-4 flex flex-wrap justify-between gap-3"><a class="font-bold text-white no-underline" href="../../index.html">Dr. William</a><a href="../index.html">AWS 基礎介紹</a></nav></header>
+<main class="max-w-5xl mx-auto px-4 py-10"><article class="glass rounded-3xl p-5 sm:p-8 md:p-12">
+<div class="flex flex-wrap gap-2 mb-5"><span class="chip rounded-full px-3 py-1 text-sm">AWS 基礎介紹</span><span class="chip rounded-full px-3 py-1 text-sm">網路安全分析</span><span class="chip rounded-full px-3 py-1 text-sm">2026-12-08</span></div>
+<h1 class="text-4xl md:text-6xl font-black leading-tight my-5">Amazon VPC Network Access Analyzer：網路存取範圍與暴露路徑分析</h1>
+<p class="text-xl leading-9 muted">Amazon VPC Network Access Analyzer 以 Network Access Scope 描述不應存在或需要檢查的網路路徑，分析指定帳號與 Region 的網路組態並產生 findings。它適合持續檢查網路隔離、公開暴露與受信任路徑，但不傳送封包，也不取代執行期流量監控、應用測試、弱點掃描或事件偵測。</p>
+<p class="mt-5 muted">作者：Dr. William｜查閱與發布：2026-12-08</p>
+<div class="prose max-w-none mt-10">
+<div class="warning rounded-2xl p-5"><strong>分析邊界提醒：</strong>Network Access Analyzer finding 代表目前 AWS 網路組態符合 scope 定義的潛在路徑；沒有 finding 只表示未找到符合該 scope 的路徑，不代表工作負載沒有漏洞、服務一定可用、資料一定加密，或所有未授權連線都已被阻止。</div>
+
+<h2>服務定位</h2>
+<p><strong>Amazon VPC Network Access Analyzer</strong> 是 Amazon VPC 的靜態網路組態分析功能。使用者以 Network Access Scope 定義要尋找的網路路徑；服務分析該帳號與 Region 內的網路介面及支援的 VPC 網路元件，回傳符合 MatchPaths 且不符合 ExcludePaths 的 findings，並提供代表性路徑供調查。</p>
+<p>它回答的是「目前組態是否存在符合治理條件的潛在路徑」，與 Reachability Analyzer 的「指定來源到指定目的地是否可達」不同。Network Access Analyzer 適合以同一套範圍檢查大量介面、公開入口與網段隔離；Reachability Analyzer 則適合驗證一條明確的來源、目的地、協定與連接埠路徑。</p>
+
+<h2>核心概念</h2>
+<div class="grid md:grid-cols-2 gap-4">
+<section class="chip rounded-2xl p-5"><h3 class="mt-0">Network Access Scope</h3><ul>
+<li><strong>MatchPaths：</strong>描述要找出的路徑條件，例如網際網路可達非核准資源、兩個敏感網段之間存在路徑，或流量未經必要檢查元件。</li>
+<li><strong>ExcludePaths：</strong>從匹配結果排除已核准的路徑；排除條件應有責任人、期限與核准證據。</li>
+<li><strong>條件元素：</strong>可依資源 ID、資源類型、標籤、CIDR、協定、連接埠與路徑中的資源建立條件。</li>
+<li><strong>預設 scopes：</strong>AWS 提供可作為起點的範圍，例如網路介面與 Internet Gateway 之間的路徑；正式使用仍須依組織政策調整。</li>
+</ul></section>
+<section class="chip rounded-2xl p-5"><h3 class="mt-0">Analysis 與 Findings</h3><ul>
+<li><strong>區域分析：</strong>scope 與分析在 Region 內運作，跨 Region 治理需要分區建立及執行。</li>
+<li><strong>全介面檢查：</strong>每次分析檢查帳號與 Region 內所有網路介面，不是只分析單一來源與目的地。</li>
+<li><strong>代表性路徑：</strong>服務可能用代表性路徑降低重複結果；finding 不是逐封包紀錄，也不是歷史流量證據。</li>
+<li><strong>組態快照：</strong>結果依分析執行當下的組態產生；路由、安全規則或資源變更後必須重新執行。</li>
+</ul></section>
+</div>
+
+<h2>適合與不適合的使用情境</h2>
+<h3>適合的情境</h3><ul>
+<li>持續檢查非核准 ENI、資料庫、管理介面或內部服務是否存在 Internet Gateway 暴露路徑。</li>
+<li>驗證正式、開發、支付、醫療資料或管理網段之間的隔離需求，找出非預期的跨區段路徑。</li>
+<li>確認指定流量必須經過 AWS Network Firewall、受控 NAT、Transit Gateway 或其他核准中介元件。</li>
+<li>在網路 IaC、路由、Security Group、NACL、peering 或 gateway 變更後執行一致的治理檢查。</li>
+<li>將 findings 納入變更審查、稽核證據與安全事件調查，並追蹤例外的責任人及到期日。</li>
+</ul>
+<h3>不適合或不能單獨完成</h3><ul>
+<li>量測即時流量、延遲、吞吐、封包遺失或實際連線頻率；應搭配 VPC Flow Logs、CloudWatch 與應用遙測。</li>
+<li>驗證 DNS、TLS、作業系統防火牆、應用授權、資料庫帳號、服務監聽或第三方設備內部政策。</li>
+<li>用空白 findings 證明環境安全；scope 寫錯、條件過窄、排除過寬或不支援元件都可能造成遺漏。</li>
+<li>希望服務自動修正 route table、Security Group 或 NACL；Network Access Analyzer 只分析，不變更客戶組態。</li>
+<li>直接證明歷史上沒有封包通過；靜態模型不等於流量日誌或封包擷取。</li>
+</ul>
+
+<h2>示意故事案例：檢查正式資料層的非預期公開與跨網段路徑</h2>
+<p><strong>以下為示意案例，不代表特定企業或正式部署。</strong> 一個訂單平台把公開 Web 入口放在 Application Load Balancer 後方，應用與資料庫位於私有子網路。治理要求只有受 WAF 保護的 Web 入口可以對外，資料庫 ENI 不得存在 Internet Gateway 路徑，開發 VPC 不得連到正式資料層，所有維運連線都必須經受控管理路徑。</p>
+<p>團隊建立一個 scope：MatchPaths 尋找 Internet Gateway 到網路介面的路徑，以及開發網段到正式資料層的路徑；ExcludePaths 只排除標記為核准公開入口、且路徑經指定負載平衡與保護控制的資源。每個排除條件都有服務 Owner、核准單與到期日，不使用「排除所有帶某個模糊標籤的資源」作為捷徑。</p>
+<p>分析產生一項 finding：舊版維運介面的 Security Group 仍允許寬鬆來源，路由與公開位址組合後形成網際網路路徑。團隊移除公開位址、縮小規則並重新分析；同時用 Reachability Analyzer 驗證必要管理路徑，以 VPC Flow Logs、CloudTrail、CloudWatch 與外部暴露掃描補足靜態分析看不到的執行期狀態。</p>
+
+<figure class="diagram rounded-2xl p-3 sm:p-5 my-7"><picture><source media="(max-width: 640px)" srcset="../assets/amazon-vpc-network-access-analyzer-flow-mobile.svg" /><img class="w-full h-auto mx-auto" loading="lazy" src="../assets/amazon-vpc-network-access-analyzer-flow.svg" alt="示意：Amazon VPC Network Access Analyzer 將治理需求轉成 MatchPaths 與 ExcludePaths，分析網路介面後產生 findings，進入修正、例外治理與持續驗證流程" /></picture><figcaption class="muted text-sm mt-3 px-2 pb-2">原創示意圖：先把違規條件與核准例外寫成 scope，再檢視代表性路徑、修正網路組態，並以執行期監控與復原驗證形成閉環。</figcaption></figure>
+
+<h2>建置或運作流程</h2>
+<ol>
+<li>盤點帳號、Regions、VPC、子網路、ENI、公開入口、資料層、管理路徑、網路中介設備、標籤規範與資料分類。</li>
+<li>把政策寫成可測條件：哪些來源與目的地不得互通、哪些資源可以公開、哪些路徑必須通過指定控制。</li>
+<li>決定 scope 的 MatchPaths，使用明確的資源、CIDR、協定、連接埠與 path conditions，避免只靠易被誤用的寬鬆標籤。</li>
+<li>建立最小化的 ExcludePaths；每個例外設定責任人、業務理由、核准證據、到期日與定期複核。</li>
+<li>先在測試帳號或有限範圍驗證 scope，確認預期違規能被找出、核准路徑不會產生大量噪音。</li>
+<li>執行 analysis，逐項檢視 finding 的來源、目的地、path components、網路介面與代表路徑。</li>
+<li>把結果分成真正暴露、核准例外、scope 設計問題或支援邊界；不得因結果數量多就直接擴大排除。</li>
+<li>修正公開 IP、route table、Security Group、NACL、gateway、peering、Transit Gateway 或防火牆政策。</li>
+<li>重新執行分析並保存前後證據；網路 IaC、帳號共享、標籤或例外變更後再次驗證。</li>
+<li>人員使用 IAM Identity Center、MFA 與短期角色；自動化使用工作負載角色與最小權限，不建立長期 Access Key。</li>
+<li>以 CloudTrail 記錄 scope 與 analysis 控制面操作，CloudWatch、VPC Flow Logs、Reachability Analyzer、Config 與 Security Hub 補足其他證據。</li>
+<li>日誌與分析證據依資料分類使用 KMS；credential、Access Key、Secret Key、Token、密碼或 cookie 不得寫入 scope、標籤、描述、工單或公開圖解，必要示例一律使用 [REDACTED]。</li>
+<li>把 scopes 以 Infrastructure as Code、版本控制與雙人審查管理，避免主控台臨時修改後無法重現。</li>
+<li>將分析納入備份還原、帳號重建與跨區災難復原演練；復原環境的網路邊界必須重新分析及實測。</li>
+</ol>
+
+<h2>成本、可用性與維運考量</h2>
+<p>Network Access Analyzer 依每次分析的網路介面數量計費。一次分析會涵蓋帳號與 Region 內所有網路介面，因此大型或快速成長環境的成本取決於 ENI 數量、Regions、帳號數、執行頻率、重跑策略與自動化失敗重試。正式估算應使用查閱當日 Amazon VPC Pricing，並以 AWS Budgets、Cost Explorer 與標籤追蹤實際費用。</p>
+<p>此服務位於分析與控制層，不在工作負載資料平面。執行分析不會替應用增加高可用性，也不會阻擋找到的路徑。多可用區架構、負載平衡、NAT、DNS、資料複寫、AWS Backup、跨區復原、RTO 與 RPO 仍須獨立設計與演練。</p>
+<p>scope、analysis、findings、支援資源、Region 可用性與 Service Quotas 可能調整。多帳號環境應決定由各工作負載帳號自行執行，或由中央治理流程透過受控角色編排；無論採何種模式，都要處理 API 節流、重試、結果保存、例外到期與失敗告警。</p>
+
+<h2>Network Access Analyzer 特有資安風險與控制</h2>
+<ul>
+<li><strong>Scope 條件過窄：</strong>漏掉 IPv6、特定協定、連接埠、資源類型或未標記 ENI，可能形成假安心。以已知違規範例做正向測試，並定期檢視條件覆蓋。</li>
+<li><strong>ExcludePaths 過寬：</strong>用共同標籤、大片 CIDR 或整類資源排除，可能隱藏真正暴露。例外須精確、限時、具名並經雙人核准。</li>
+<li><strong>把無 findings 當成零風險：</strong>靜態分析不驗證作業系統、應用、身分與資料層。搭配 Flow Logs、CloudWatch、Reachability Analyzer、外部掃描與應用測試。</li>
+<li><strong>代表性路徑被誤解：</strong>finding 可能只顯示代表路徑，不應假設其他相似資源沒有問題。修正根因後重新分析整個 scope。</li>
+<li><strong>組態結果過期：</strong>舊分析不代表目前狀態。將網路與標籤變更事件連接到重新分析流程，並為逾期結果告警。</li>
+<li><strong>標籤治理失敗：</strong>若 scope 依賴可由工作負載團隊自行修改的標籤，可能繞過分類。限制標籤修改權限，使用 tag policies、Config 與獨立資產清冊核對。</li>
+<li><strong>分析權限過寬：</strong>scope 與 findings 可揭露網路拓撲。分離建立 scope、執行分析、讀取結果與刪除資源的權限，人員採 MFA／短期憑證。</li>
+<li><strong>公開存取控制不足：</strong>finding 不會自動關閉公開 IP、Internet Gateway 或寬鬆 Security Group。使用私有子網路、Block Public Access、精確規則、WAF／Shield 與 Network Firewall。</li>
+<li><strong>中介控制被錯誤排除：</strong>只確認端點可達，未驗證路徑是否經必要防火牆或檢查點。把 path-through-resource 條件納入 MatchPaths 或排除設計。</li>
+<li><strong>敏感資料進入 scope 或證據：</strong>名稱、標籤、工單與匯出結果不得放入 credential、Access Key、Secret Key、Token、密碼或 cookie；秘密交由 Secrets Manager 或 Parameter Store 管理。</li>
+<li><strong>CloudTrail 與證據未保護：</strong>記錄 scope、analysis 與變更操作，日誌集中保存、使用 KMS、限制讀取並建立刪除與高風險變更告警。</li>
+<li><strong>復原環境邊界漂移：</strong>備份成功不代表重建後隔離正確。跨區或新帳號恢復後重新部署 scopes、執行分析並完成實際連線驗收。</li>
+</ul>
+
+<h2>共同責任邊界</h2>
+<p>AWS 負責 Network Access Analyzer 受管服務、底層基礎設施、安全與可用性，並維護對支援 VPC 網路元件的組態模型、scope 分析與 findings 產生能力。AWS 不替客戶定義合法網路路徑、判斷例外是否合理、修正客戶組態、驗證應用授權、監控實際封包或設計災難復原。</p>
+<p>客戶負責 Network Access Scope、MatchPaths、ExcludePaths、例外期限、分析頻率、findings 處置、IAM 最小權限、MFA／短期憑證、網路隔離、公開存取、路由與安全規則、KMS、Secrets Manager／Parameter Store、CloudTrail／CloudWatch、VPC Flow Logs、備份與跨區復原。網路、平台、資安、應用與稽核團隊還須明訂誤報、例外、修正、核准及事件責任。</p>
+
+<h2>建置與驗證可執行檢查清單</h2>
+<ul>
+<li>□ 帳號、Regions、VPC、子網路、ENI、公開入口、資料層、管理路徑與中介控制已盤點。</li>
+<li>□ 每項隔離、公開存取與必要檢查路徑要求都已轉成可測的 scope 條件。</li>
+<li>□ MatchPaths 涵蓋 IPv4／IPv6、必要協定、連接埠、CIDR、資源類型與未標記資源。</li>
+<li>□ 每個 ExcludePaths 條件都有責任人、理由、核准證據、到期日與複核週期。</li>
+<li>□ 已用已知違規與已知合法範例測試 scope，確認能抓到真正問題且不過度排除。</li>
+<li>□ 所有帳號與 Regions 都有明確分析覆蓋，不把單一 Region 結果套用到其他 Region。</li>
+<li>□ Findings 已逐項分流為修正、限時例外、scope 問題或支援邊界，且有處理期限。</li>
+<li>□ 公開 IP、Internet Gateway、0.0.0.0/0、::/0、管理端口與資料庫路徑已獨立審查。</li>
+<li>□ 必須經過的 WAF、Network Firewall、Transit Gateway 或其他中介控制已寫入路徑條件。</li>
+<li>□ Scope 與例外由版本控制、Infrastructure as Code、雙人審查及變更紀錄管理。</li>
+<li>□ 維運人員使用 IAM Identity Center、MFA 與短期角色，自動化不使用長期 Access Key。</li>
+<li>□ 建立 scope、執行分析、讀取 findings 與刪除資源的權限已最小化並適當分離。</li>
+<li>□ CloudTrail 已記錄 Network Access Analyzer 與相關 VPC 控制面操作。</li>
+<li>□ CloudWatch、VPC Flow Logs、Reachability Analyzer、Config、Security Hub 與實際連線測試已補足靜態模型。</li>
+<li>□ 分析成本已依 ENI 數量、帳號、Regions、頻率與重試估算，並設定預算與異常告警。</li>
+<li>□ Service Quotas、API 節流、分析失敗、結果保存與通知流程已測試。</li>
+<li>□ 日誌與匯出證據依分類使用 KMS，秘密由 Secrets Manager／Parameter Store 管理。</li>
+<li>□ 網路 IaC、標籤、例外、路由或安全規則變更後會重新執行分析。</li>
+<li>□ AWS Backup／資料複寫還原與跨區重建後，已重新部署 scope、分析網路邊界並實測服務。</li>
+<li>□ 程式碼、標籤、scope、工單、公開頁與日誌沒有 credential、Access Key、Secret Key、Token、密碼或 cookie 值。</li>
+</ul>
+
+<h2>AWS 官方一手來源</h2>
+<ul>
+<li><a href="https://docs.aws.amazon.com/vpc/latest/network-access-analyzer/what-is-network-access-analyzer.html" target="_blank" rel="noopener noreferrer">What is Network Access Analyzer?</a>（查閱：2026-12-08）</li>
+<li><a href="https://docs.aws.amazon.com/vpc/latest/network-access-analyzer/getting-started.html" target="_blank" rel="noopener noreferrer">Getting started with Network Access Analyzer</a>（查閱：2026-12-08）</li>
+<li><a href="https://docs.aws.amazon.com/vpc/latest/network-access-analyzer/network-access-scope.html" target="_blank" rel="noopener noreferrer">Network Access Scopes</a>（查閱：2026-12-08）</li>
+<li><a href="https://docs.aws.amazon.com/vpc/latest/network-access-analyzer/network-access-scope-reference.html" target="_blank" rel="noopener noreferrer">Network Access Scope reference</a>（查閱：2026-12-08）</li>
+<li><a href="https://docs.aws.amazon.com/vpc/latest/network-access-analyzer/analysis.html" target="_blank" rel="noopener noreferrer">Network Access Analyzer analyses and findings</a>（查閱：2026-12-08）</li>
+<li><a href="https://docs.aws.amazon.com/vpc/latest/network-access-analyzer/security.html" target="_blank" rel="noopener noreferrer">Security in Network Access Analyzer</a>（查閱：2026-12-08）</li>
+<li><a href="https://docs.aws.amazon.com/vpc/latest/network-access-analyzer/identity-access-management.html" target="_blank" rel="noopener noreferrer">Identity and access management for Network Access Analyzer</a>（查閱：2026-12-08）</li>
+<li><a href="https://docs.aws.amazon.com/vpc/latest/network-access-analyzer/logging-using-cloudtrail.html" target="_blank" rel="noopener noreferrer">Logging Network Access Analyzer API calls using AWS CloudTrail</a>（查閱：2026-12-08）</li>
+<li><a href="https://docs.aws.amazon.com/vpc/latest/network-access-analyzer/quotas.html" target="_blank" rel="noopener noreferrer">Quotas for Network Access Analyzer</a>（查閱：2026-12-08）</li>
+<li><a href="https://aws.amazon.com/vpc/pricing/" target="_blank" rel="noopener noreferrer">Amazon VPC Pricing</a>（查閱：2026-12-08）</li>
+<li><a href="https://docs.aws.amazon.com/vpc/latest/userguide/vpc-flow-logs.html" target="_blank" rel="noopener noreferrer">VPC Flow Logs</a>（查閱：2026-12-08）</li>
+<li><a href="https://aws.amazon.com/compliance/shared-responsibility-model/" target="_blank" rel="noopener noreferrer">AWS Shared Responsibility Model</a>（查閱：2026-12-08）</li>
+</ul>
+
+<h2>內容說明</h2>
+<p>本文依 2026-12-08 可查閱的 AWS 官方文件整理。支援資源、Network Access Scope 語法、Regions、Service Quotas 與依網路介面計算的分析價格可能調整；正式導入前應以目標帳戶與 Region 的最新文件、Pricing、組織政策、網路 IaC、資安與法遵審查、執行期觀測及復原演練為準。</p>
+</div>
+<nav aria-label="文章導覽" class="mt-10 pt-8 border-t border-white/10 grid sm:grid-cols-2 gap-4"><a class="glass rounded-2xl p-5 block" href="./2026-12-07-amazon-vpc-reachability-analyzer-basics.html" rel="prev"><span class="muted text-sm">← 上一篇文章</span><strong class="block text-white mt-2">Amazon VPC Reachability Analyzer：路徑分析與網路組態驗證</strong></a><span aria-disabled="true" class="glass rounded-2xl p-5 block opacity-60 sm:text-right"><span class="muted text-sm">下一篇文章 →</span><strong class="block text-white mt-2">本系列最新文章</strong></span></nav>
+</article></main>
+<footer class="max-w-5xl mx-auto px-4 pb-12 text-center muted"><p>© 2026 Dr. William · AWS 基礎介紹</p></footer>
+</body></html>

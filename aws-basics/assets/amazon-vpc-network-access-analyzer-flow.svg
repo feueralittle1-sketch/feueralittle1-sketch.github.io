@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 1200 900" role="img" aria-labelledby="title desc">
+  <title id="title">Amazon VPC Network Access Analyzer 網路存取範圍分析流程示意</title>
+  <desc id="desc">將安全與合規需求轉成 Network Access Scope，以 MatchPaths 找出潛在違規路徑、以 ExcludePaths 排除核准例外，再分析帳號與區域內的網路介面、檢視 findings、修正組態並重新驗證。</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#061426"/><stop offset="1" stop-color="#102b50"/></linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#ff9900"/><stop offset="1" stop-color="#ffd48a"/></linearGradient>
+    <filter id="shadow"><feDropShadow dx="0" dy="9" stdDeviation="11" flood-color="#000" flood-opacity=".3"/></filter>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#8fe8ff"/></marker>
+    <style>.t{font-family:Inter,'Noto Sans TC',sans-serif;fill:#f4f8ff}.m{font-family:Inter,'Noto Sans TC',sans-serif;fill:#b7c9e8}.h{font-weight:800}.box{fill:#10233f;stroke:#496888;stroke-width:2}.line{fill:none;stroke:#8fe8ff;stroke-width:4;marker-end:url(#arrow)}</style>
+  </defs>
+  <rect width="1200" height="900" rx="36" fill="url(#bg)"/>
+  <text x="56" y="60" class="t h" font-size="34">Amazon VPC Network Access Analyzer</text>
+  <text x="56" y="94" class="m" font-size="18">示意架構｜把網路安全需求轉成可重複執行的靜態分析範圍</text>
+
+  <g filter="url(#shadow)">
+    <rect x="48" y="145" width="270" height="126" rx="22" class="box"/>
+    <text x="76" y="181" class="t h" font-size="22">治理需求</text><text x="76" y="214" class="m" font-size="17">網段隔離／公開存取</text><text x="76" y="242" class="m" font-size="16">受信任來源／必要中介控制</text>
+    <rect x="48" y="316" width="270" height="126" rx="22" class="box"/>
+    <text x="76" y="352" class="t h" font-size="22">資源與流量條件</text><text x="76" y="385" class="m" font-size="17">ID／類型／標籤／CIDR</text><text x="76" y="413" class="m" font-size="16">IPv4／TCP 或 UDP／Port</text>
+    <rect x="48" y="487" width="270" height="126" rx="22" class="box"/>
+    <text x="76" y="523" class="t h" font-size="22">責任與例外</text><text x="76" y="556" class="m" font-size="17">Owner／期限／核准證據</text><text x="76" y="584" class="m" font-size="16">不得把未知路徑直接排除</text>
+  </g>
+  <path d="M318 208H378" class="line"/><path d="M318 379H378" class="line"/><path d="M318 550H378" class="line"/>
+
+  <g filter="url(#shadow)">
+    <rect x="378" y="132" width="474" height="516" rx="30" fill="#0b1930" stroke="url(#accent)" stroke-width="4"/>
+    <rect x="408" y="158" width="414" height="70" rx="18" fill="url(#accent)"/>
+    <text x="615" y="190" text-anchor="middle" fill="#071426" font-family="Inter,'Noto Sans TC',sans-serif" font-size="24" font-weight="900">Network Access Scope</text>
+    <text x="615" y="215" text-anchor="middle" fill="#27364d" font-family="Inter,'Noto Sans TC',sans-serif" font-size="15">每次分析依目前網路組態建立模型</text>
+    <rect x="414" y="270" width="402" height="112" rx="20" fill="#30253c" stroke="#fb7185" stroke-width="2"/>
+    <text x="440" y="306" class="t h" font-size="21">MatchPaths</text><text x="440" y="337" class="m" font-size="16">描述要找出的潛在違規路徑</text><text x="440" y="365" class="m" font-size="15">例：Internet Gateway → 非核准 ENI</text>
+    <rect x="414" y="414" width="402" height="112" rx="20" fill="#17354a" stroke="#38bdf8" stroke-width="2"/>
+    <text x="440" y="450" class="t h" font-size="21">ExcludePaths</text><text x="440" y="481" class="m" font-size="16">排除有文件與期限的核准例外</text><text x="440" y="509" class="m" font-size="15">例：受 WAF 保護的公開 Web ENI</text>
+    <text x="615" y="576" text-anchor="middle" class="m" font-size="16">分析涵蓋該帳號與 Region 的所有網路介面</text>
+    <text x="615" y="606" text-anchor="middle" class="m" font-size="15">靜態分析，不傳送封包；結果是代表性潛在路徑</text>
+  </g>
+
+  <path d="M852 390H922" class="line"/>
+  <g filter="url(#shadow)">
+    <rect x="922" y="145" width="230" height="110" rx="20" fill="#3a2130" stroke="#fb7185" stroke-width="2"/>
+    <text x="948" y="182" class="t h" font-size="21">Findings detected</text><text x="948" y="214" class="m" font-size="15">路徑符合 Match</text><text x="948" y="238" class="m" font-size="14">且未符合 Exclude</text>
+    <rect x="922" y="282" width="230" height="110" rx="20" fill="#13324b" stroke="#34d399" stroke-width="2"/>
+    <text x="948" y="319" class="t h" font-size="21">No findings</text><text x="948" y="351" class="m" font-size="15">未找到符合範圍路徑</text><text x="948" y="375" class="m" font-size="14">不等於零風險</text>
+    <rect x="922" y="419" width="230" height="110" rx="20" class="box"/>
+    <text x="948" y="456" class="t h" font-size="21">分流處置</text><text x="948" y="488" class="m" font-size="15">修正／核准／誤報</text><text x="948" y="512" class="m" font-size="14">保留證據與責任人</text>
+    <rect x="922" y="556" width="230" height="110" rx="20" class="box"/>
+    <text x="948" y="593" class="t h" font-size="21">持續重跑</text><text x="948" y="625" class="m" font-size="15">IaC 變更與復原後</text><text x="948" y="649" class="m" font-size="14">搭配執行期監控</text>
+  </g>
+
+  <rect x="48" y="708" width="1104" height="144" rx="28" fill="#0b1930" stroke="#304d70" stroke-width="2"/>
+  <text x="76" y="747" class="t h" font-size="24">安全閉環與分析邊界</text>
+  <circle cx="90" cy="793" r="17" fill="#ff9900"/><text x="90" y="799" text-anchor="middle" fill="#071426" font-family="Inter" font-weight="900">1</text><text x="120" y="799" class="m" font-size="16">最小權限＋MFA／短期角色＋CloudTrail</text>
+  <circle cx="466" cy="793" r="17" fill="#8fe8ff"/><text x="466" y="799" text-anchor="middle" fill="#071426" font-family="Inter" font-weight="900">2</text><text x="496" y="799" class="m" font-size="16">Flow Logs／CloudWatch／實際連線測試</text>
+  <circle cx="842" cy="793" r="17" fill="#34d399"/><text x="842" y="799" text-anchor="middle" fill="#071426" font-family="Inter" font-weight="900">3</text><text x="872" y="799" class="m" font-size="16">備份還原與跨區重建後重新分析</text>
+  <text x="76" y="832" class="m" font-size="15">共同責任：AWS 維護分析服務；客戶定義合法路徑、管理例外、修正組態、保護證據並驗證執行期狀態。</text>
+</svg>
