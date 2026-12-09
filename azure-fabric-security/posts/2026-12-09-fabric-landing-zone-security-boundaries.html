@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-Hant"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Microsoft Fabric 與 Azure Landing Zone：先分清資料與雲端的資安邊界｜Dr. William</title>
+<meta name="description" content="從 Microsoft Fabric、Azure Service Fabric 的差異出發，以三張圖解說明 Fabric 資料授權與 Azure Landing Zone 資源治理的責任邊界、網路限制及上線檢查。">
+<meta name="author" content="Dr. William"><meta name="robots" content="index,follow">
+<link rel="canonical" href="https://www.2gwine.com/azure-fabric-security/posts/2026-12-09-fabric-landing-zone-security-boundaries.html">
+<link rel="stylesheet" href="../assets/series.css">
+<meta property="og:type" content="article"><meta property="og:locale" content="zh_TW">
+<meta property="og:title" content="Microsoft Fabric 與 Azure Landing Zone：先分清資料與雲端的資安邊界">
+<meta property="og:description" content="兩個控制面，一套治理責任：用圖解理解資料授權、資源治理與共同責任。">
+<meta property="og:url" content="https://www.2gwine.com/azure-fabric-security/posts/2026-12-09-fabric-landing-zone-security-boundaries.html">
+<meta property="og:image" content="https://www.2gwine.com/azure-fabric-security/assets/control-boundaries.svg">
+<meta name="twitter:card" content="summary"><meta name="twitter:title" content="Microsoft Fabric 與 Azure Landing Zone 的資安邊界"><meta name="twitter:description" content="區分 SaaS 資料授權與 Azure 基礎環境治理，避免把平台部署誤認為安全驗收。">
+<meta property="article:published_time" content="2026-12-09T23:38:00+08:00"><meta property="article:modified_time" content="2026-12-09T23:38:00+08:00">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Microsoft Fabric 與 Azure Landing Zone：先分清資料與雲端的資安邊界","description":"區分 Fabric 資料授權與 Azure 資源治理，建立共同責任及上線檢查。","inLanguage":"zh-Hant","datePublished":"2026-12-09T23:38:00+08:00","dateModified":"2026-12-09T23:38:00+08:00","author":{"@type":"Person","name":"Dr. William","url":"https://www.2gwine.com/"},"mainEntityOfPage":"https://www.2gwine.com/azure-fabric-security/posts/2026-12-09-fabric-landing-zone-security-boundaries.html","image":"https://www.2gwine.com/azure-fabric-security/assets/control-boundaries.svg","isPartOf":{"@type":"CreativeWorkSeries","name":"Microsoft Fabric 與 Azure Landing Zone 資安治理"}}</script>
+</head><body><a class="skip" href="#content">跳至正文</a>
+<header><nav aria-label="主要導覽"><a href="/">Dr. William</a><a href="../">系列首頁</a><a href="/aws-basics/">AWS 歷史文章</a></nav></header>
+<main id="content"><article>
+<p class="eyebrow">AZURE · FABRIC · SECURITY / 01</p>
+<h1>Microsoft Fabric 與 Azure Landing Zone：先分清資料與雲端的資安邊界</h1>
+<p class="lead">建立 Landing Zone，不等於已管好每一份報表；使用 SaaS，也不代表資料授權與稽核責任可以交出去。</p>
+<p class="meta">Dr. William · <time datetime="2026-12-09">2026 年 12 月 9 日</time> · 入門／責任邊界</p>
+<div class="callout"><strong>名稱先釐清：</strong>本系列將「Azure Fabric」理解為 <strong>Microsoft Fabric</strong>，聚焦資料分析、安全與治理；不是用來部署微服務與容器的 <strong>Azure Service Fabric</strong>。兩者名稱相近，產品目的與管理方式不同。<a href="#s1">[1]</a><a href="#s2">[2]</a></div>
+<section><h2>01｜Fabric 處理資料，Landing Zone 組織雲端環境</h2>
+<p>Microsoft Fabric 是整合資料匯入、處理、分析與報表的 SaaS 平台，OneLake 提供統一的邏輯資料湖。Azure Landing Zone 則是治理、保護與擴展多訂用帳戶 Azure 環境的架構，不是一個資料分析產品，也不是買下就自動達成合規的認證。<a href="#s1">[1]</a><a href="#s3">[3]</a></p>
+<div class="diagram"><div><h3>相互配合，不互相取代</h3><p>Landing Zone 的平台層處理共用治理、網路與管理能力；工作負載團隊在其規範內經營各自的 Azure 資源。Fabric 仍需管理租用戶設定、工作區角色、項目分享及工作負載的資料存取。<a href="#s3">[3]</a><a href="#s4">[4]</a></p><p><strong>由此可得的架構判讀：</strong>Azure Policy 管理其指派範圍內可評估的資源與設定，不能據此假定 Fabric 的每項資料授權都已完成。即使 Fabric 容量從 Azure 購買，容量管理、工作區權限與資料存取仍應分別驗收。<a href="#s5">[5]</a><a href="#s6">[6]</a><a href="#s7">[7]</a></p></div><figure><img src="../assets/control-boundaries.svg" width="360" height="480" alt="原創示意圖：Entra 身分治理連結 Azure 資源控制與 Fabric 資料控制，兩者不直接繼承資料權限"><figcaption>圖 1｜治理需要串接，授權不能靠推定。箭頭不是部署順序或權限繼承。</figcaption></figure></div>
+</section>
+<section><h2>02｜示意案例：有報表權限，不該順便拿到原始個資</h2>
+<div class="diagram"><div><p>假設零售團隊要整合訂單與會員資料，讓營運主管分析各門市銷售。這是<strong>示意情境</strong>，不是實際客戶案例。</p><p>Azure 團隊負責資料來源所在的訂用帳戶、網路與資源設定；資料團隊負責 Fabric 的匯入流程、工作區及分享方式；資料擁有者定義可使用欄位與目的。成功產生銷售報表，只代表功能可用，尚未證明原始會員資料受到正確限制。</p><p>例如，把所有讀者加入 Contributor，會給出超過閱讀報表所需的能力。Fabric 的 Admin、Member、Contributor、Viewer 有不同能力；多重群組成員資格可能帶來較高權限。應依角色與實際讀取路徑驗證，不只看單一群組名稱。<a href="#s6">[6]</a></p></div><figure><img src="../assets/data-access-flow.svg" width="360" height="480" alt="原創示意圖：來源授權、受控匯入、報表與其他讀取路徑分別檢查，避免讀者取得原始個資"><figcaption>圖 2｜以下述檢查清單驗收每個交接點，而不是只驗收報表畫面。</figcaption></figure></div>
+<p>這類組合適合需要統一分析、又已有或正在建立 Azure 治理基礎的組織。不適合把 Fabric 當成通用微服務代管平台，或只為一份簡單報表就不加評估地部署整套大型網路架構。產品定位與治理範圍應先於工具選型。<a href="#s1">[1]</a><a href="#s2">[2]</a><a href="#s3">[3]</a></p>
+</section>
+<section><h2>03｜三個容易混淆的安全邊界</h2>
+<h3>身分驗證，不等於資料授權</h3><p>Microsoft Entra ID 驗證身分；Conditional Access 可用於存取條件與 MFA。完成登入後，仍需由 Fabric 工作區、項目與適用的資料層控制決定可以讀什麼。不同工作負載的 RLS、CLS、OLS 等能力和適用範圍不能一概而論。不要假定某份報表上的列篩選會自動約束所有 SQL 或 OneLake 存取路徑。<a href="#s4">[4]</a><a href="#s6">[6]</a></p>
+<h3>私人入口，不等於所有資料流都私有</h3><p>Fabric Private Link 主要限制進入 Fabric 的連線；它不保證從 Fabric 連至外部資料來源的流量也已受到同樣保護。資料來源的防火牆、連線方式與權限須另行配置。啟用私人連線也不等於已封鎖公網：應核對 Block Public Internet Access 設定，並確認使用中的工作負載與端點支援限制。<a href="#s8">[8]</a></p>
+<h3>平台代管，不等於資料責任轉移</h3><p>Microsoft 維運底層雲端基礎設施與 SaaS 平台安全；客戶仍須管理資料、身分、可配置設定、端點與授權。Landing Zone 的組織內分工，還應明確寫出誰處理警示、誰核准存取、誰保存稽核證據。這是治理責任的劃分，不是改寫合約或法律責任。<a href="#s9">[9]</a><a href="#s10">[10]</a></p>
+</section>
+<section><h2>04｜先做小範圍驗證，再擴大部署</h2>
+<div class="diagram"><div><ol><li><strong>定義範圍：</strong>列出資料來源、敏感欄位、讀者群組、環境、保存需求與負責人。</li><li><strong>建立基線：</strong>Azure 端檢視管理群組、訂用帳戶、政策與角色；Fabric 端盤點租用戶、容量、工作區、項目及外部分享設定。<a href="#s3">[3]</a><a href="#s4">[4]</a></li><li><strong>以非敏感資料試跑：</strong>測試匯入、更新、報表、SQL 與其他實際使用的資料讀取路徑。</li><li><strong>正反兩面測試：</strong>合法身分能完成工作；未授權或已移除角色的測試身分不能讀取受限資料。</li><li><strong>建立持續複核：</strong>核對日誌、告警接手人、例外到期日與復原演練結果；依變更重新測試。</li></ol></div><figure><img src="../assets/verification-loop.svg" width="360" height="480" alt="原創流程圖：定義責任與範圍、驗證合法與越權存取、保存證據並持續複核"><figcaption>圖 3｜本文提出的驗收流程；不是 Microsoft 規定的唯一實作方式。</figcaption></figure></div>
+</section>
+<section><h2>05｜成本、區域與維運：不要只估算容量</h2><p>Fabric 容量、使用者授權與工作區類型共同影響可使用及分享的功能，不能假定購買容量就涵蓋所有讀者。預算應另外檢查資料儲存、來源系統、網路、監控及必要的治理授權；價格與條件以採購當時的官方資料為準。本文不提供固定報價。<a href="#s7">[7]</a></p><p>私人網路設定可能改變工作負載可用性；應先確認各功能、區域及連線情境的限制，再封鎖公開入口。復原規劃也應分開驗證來源資料、Fabric 項目與使用中的工作負載，不能把平台的韌性直接當成所有誤刪與人為錯誤都可恢復的保證。<a href="#s4">[4]</a><a href="#s8">[8]</a></p><p class="callout">上述控制是依風險選擇的架構與維運措施，不代表每個組織依法都必須購買特定產品、採用相同保存天數或部署全部參考架構。法遵要求須另依產業、地區與合約確認。</p></section>
+<section><h2>上線前檢查清單</h2><p>以下為本文建議的驗收項目，可作為變更單附件：</p><ul><li>每份資料都有擁有者、分類與核准用途；示範環境不放真實敏感資料。</li><li>Azure 資源管理者、Fabric 管理者與資料讀者的權限已分開盤點。</li><li>已測試重疊群組、工作區角色、直接分享及各讀取路徑，不依賴單一報表的視覺篩選。</li><li>已分開驗證進入 Fabric 與連至來源系統的網路控制；若要求關閉公網，已做外網拒絕測試。</li><li>已記錄使用中的 SKU、授權、區域與功能限制；未把預覽能力當成既定生產保證。</li><li>已指派告警接手人、保存稽核證據，並以演練確認復原步驟。</li></ul><p><strong>結論：</strong>Landing Zone 建立 Azure 的治理基礎，Fabric 提供資料分析平台；真正的資安落地，在於兩邊控制的交接與可驗證的資料權限，而不是「已經上雲」四個字。</p></section>
+<section class="sources"><h2>官方來源與延伸閱讀</h2><p>查閱日期：2026 年 12 月 9 日。以下為 Microsoft 官方文件；功能、區域及授權限制可能調整，部署前應重新核對。</p><ol>
+<li id="s1"><a href="https://learn.microsoft.com/en-us/fabric/fundamentals/microsoft-fabric-overview">What is Microsoft Fabric?</a> — SaaS、OneLake 與分析工作負載。</li>
+<li id="s2"><a href="https://learn.microsoft.com/en-us/azure/service-fabric/service-fabric-overview">Overview of Azure Service Fabric</a> — 微服務與容器平台定位。</li>
+<li id="s3"><a href="https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/landing-zone/">What is an Azure landing zone?</a> — 平台與工作負載 Landing Zone。</li>
+<li id="s4"><a href="https://learn.microsoft.com/en-us/fabric/security/security-overview">Security in Microsoft Fabric</a> — 身分、網路、資料保護與稽核。</li>
+<li id="s5"><a href="https://learn.microsoft.com/en-us/azure/governance/policy/overview">Azure Policy overview</a> — 評估範圍、政策與 RBAC 分工。</li>
+<li id="s6"><a href="https://learn.microsoft.com/en-us/fabric/fundamentals/roles-workspaces">Roles in workspaces in Microsoft Fabric</a> — 工作區角色與群組權限。</li>
+<li id="s7"><a href="https://learn.microsoft.com/en-us/fabric/enterprise/licenses">Microsoft Fabric licenses</a> — 容量、工作區與每使用者授權。</li>
+<li id="s8"><a href="https://learn.microsoft.com/en-us/fabric/security/security-private-links-overview">Private links for Microsoft Fabric</a> — 入站控制、公網封鎖及工作負載限制。</li>
+<li id="s9"><a href="https://learn.microsoft.com/en-us/azure/security/fundamentals/shared-responsibility">Shared responsibility in the cloud</a> — 客戶與 Microsoft 的治理責任。</li>
+<li id="s10"><a href="https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/landing-zone/design-area/security">Azure landing zone security design area</a> — 存取、監控及安全營運設計。</li>
+</ol></section>
+<nav class="adjacent" aria-label="系列文章導覽"><span class="disabled">上一篇：本篇為系列起點</span><a href="../">完整系列索引</a><span class="disabled">下一篇：尚未發布</span></nav>
+</article></main><footer>Dr. William · Microsoft Fabric 與 Azure Landing Zone 資安治理<br><a href="/">回到主站</a> · <a href="../">系列索引</a></footer></body></html>

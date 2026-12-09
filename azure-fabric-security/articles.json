@@ -1,0 +1,12 @@
+{
+  "series": "Microsoft Fabric 與 Azure Landing Zone 資安治理",
+  "articles": [
+    {
+      "sequence": 1,
+      "date": "2026-12-09",
+      "family": "foundation",
+      "title": "Microsoft Fabric 與 Azure Landing Zone：先分清資料與雲端的資安邊界",
+      "path": "posts/2026-12-09-fabric-landing-zone-security-boundaries.html"
+    }
+  ]
+}
