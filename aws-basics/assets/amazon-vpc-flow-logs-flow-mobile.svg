@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="1160" viewBox="0 0 390 1160" role="img" aria-labelledby="title desc">
+  <title id="title">Amazon VPC Flow Logs 手機版流程示意</title>
+  <desc id="desc">選擇 VPC、子網路或網路介面，設定流量中繼資料欄位與接受拒絕範圍，交付到 CloudWatch Logs、Amazon S3 或 Amazon Data Firehose，再進行告警、查詢與調查。</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#061426"/><stop offset="1" stop-color="#102b50"/></linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#ff9900"/><stop offset="1" stop-color="#ffd48a"/></linearGradient>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#8fe8ff"/></marker>
+    <style>.t{font-family:Inter,'Noto Sans TC',sans-serif;fill:#f4f8ff}.m{font-family:Inter,'Noto Sans TC',sans-serif;fill:#b7c9e8}.h{font-weight:800}.box{fill:#10233f;stroke:#496888;stroke-width:1.5}.line{fill:none;stroke:#8fe8ff;stroke-width:3;marker-end:url(#arrow)}</style>
+  </defs>
+  <rect width="390" height="1160" rx="28" fill="url(#bg)"/>
+  <text x="24" y="42" class="t h" font-size="23">Amazon VPC Flow Logs</text>
+  <text x="24" y="68" class="m" font-size="13">示意｜流量中繼資料的收集、分析與保護</text>
+
+  <rect x="24" y="100" width="342" height="98" rx="18" class="box"/>
+  <text x="44" y="132" class="t h" font-size="18">1　選擇範圍與事件</text><text x="44" y="160" class="m" font-size="14">VPC／Subnet／ENI</text><text x="44" y="183" class="m" font-size="13">ACCEPT／REJECT／ALL</text>
+  <path d="M195 198V226" class="line"/>
+
+  <rect x="24" y="230" width="342" height="112" rx="18" fill="#17354a" stroke="#38bdf8" stroke-width="1.5"/>
+  <text x="44" y="262" class="t h" font-size="18">2　建立 Flow Log</text><text x="44" y="290" class="m" font-size="14">1 或 10 分鐘聚合＋自訂欄位</text><text x="44" y="314" class="m" font-size="13">來源、目的、Port、Bytes、Action、Status</text><text x="44" y="334" class="m" font-size="12">不含封包 Payload，不會控制流量</text>
+  <path d="M195 342V370" class="line"/>
+
+  <rect x="24" y="374" width="342" height="94" rx="18" fill="#30253c" stroke="#fb7185" stroke-width="1.5"/>
+  <text x="44" y="406" class="t h" font-size="18">3　辨識資料邊界</text><text x="44" y="434" class="m" font-size="14">best effort／可能延遲／SKIPDATA</text><text x="44" y="457" class="m" font-size="13">不能取代封包擷取、WAF 或 IDS／IPS</text>
+  <path d="M195 468V496" class="line"/>
+
+  <text x="24" y="526" class="t h" font-size="19">4　選擇交付目的地</text>
+  <rect x="24" y="544" width="342" height="82" rx="16" fill="#13324b" stroke="#34d399" stroke-width="1.5"/>
+  <text x="44" y="576" class="t h" font-size="17">CloudWatch Logs</text><text x="44" y="603" class="m" font-size="13">查詢、Metric Filter、Alarm、事件回應</text>
+  <rect x="24" y="640" width="342" height="82" rx="16" fill="#332b18" stroke="#fbbf24" stroke-width="1.5"/>
+  <text x="44" y="672" class="t h" font-size="17">Amazon S3</text><text x="44" y="699" class="m" font-size="13">集中保存、Parquet、Athena、生命週期</text>
+  <rect x="24" y="736" width="342" height="82" rx="16" class="box"/>
+  <text x="44" y="768" class="t h" font-size="17">Amazon Data Firehose</text><text x="44" y="795" class="m" font-size="13">轉換、壓縮、下游交付與失敗備援</text>
+  <path d="M195 818V846" class="line"/>
+
+  <rect x="24" y="850" width="342" height="108" rx="18" fill="#3a2130" stroke="#fb7185" stroke-width="1.5"/>
+  <text x="44" y="882" class="t h" font-size="18">5　偵測、調查、修正</text><text x="44" y="910" class="m" font-size="14">拒絕暴增／異常出口／掃描行為</text><text x="44" y="934" class="m" font-size="13">關聯 CloudTrail、應用與身分證據</text><text x="44" y="951" class="m" font-size="12">修正後重新產生流量並驗證</text>
+
+  <rect x="24" y="988" width="342" height="138" rx="20" fill="#0b1930" stroke="url(#accent)" stroke-width="2"/>
+  <text x="44" y="1020" class="t h" font-size="18">安全與韌性閉環</text>
+  <text x="44" y="1050" class="m" font-size="13">• IAM 最小權限、MFA、短期角色、CloudTrail</text>
+  <text x="44" y="1075" class="m" font-size="13">• KMS、目的地政策、保留與刪除防護</text>
+  <text x="44" y="1100" class="m" font-size="13">• 監控交付、成本、備份與跨區查詢復原</text>
+</svg>

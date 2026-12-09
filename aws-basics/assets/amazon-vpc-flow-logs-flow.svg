@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="940" viewBox="0 0 1200 940" role="img" aria-labelledby="title desc">
+  <title id="title">Amazon VPC Flow Logs 網路流量中繼資料治理流程示意</title>
+  <desc id="desc">從 VPC、子網路或網路介面收集接受與拒絕的 IP 流量中繼資料，送往 CloudWatch Logs、Amazon S3 或 Amazon Data Firehose，再進行告警、查詢、調查與保留治理。</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#061426"/><stop offset="1" stop-color="#102b50"/></linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#ff9900"/><stop offset="1" stop-color="#ffd48a"/></linearGradient>
+    <filter id="shadow"><feDropShadow dx="0" dy="9" stdDeviation="11" flood-color="#000" flood-opacity=".3"/></filter>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#8fe8ff"/></marker>
+    <style>.t{font-family:Inter,'Noto Sans TC',sans-serif;fill:#f4f8ff}.m{font-family:Inter,'Noto Sans TC',sans-serif;fill:#b7c9e8}.h{font-weight:800}.box{fill:#10233f;stroke:#496888;stroke-width:2}.line{fill:none;stroke:#8fe8ff;stroke-width:4;marker-end:url(#arrow)}</style>
+  </defs>
+  <rect width="1200" height="940" rx="36" fill="url(#bg)"/>
+  <text x="56" y="60" class="t h" font-size="34">Amazon VPC Flow Logs</text>
+  <text x="56" y="94" class="m" font-size="18">示意架構｜把網路流量中繼資料轉成可查詢、可告警、可保存的證據</text>
+
+  <g filter="url(#shadow)">
+    <rect x="48" y="145" width="280" height="126" rx="22" class="box"/>
+    <text x="76" y="182" class="t h" font-size="22">選擇監控範圍</text><text x="76" y="215" class="m" font-size="17">VPC／Subnet／ENI</text><text x="76" y="243" class="m" font-size="16">新 ENI 由上層範圍自動涵蓋</text>
+    <rect x="48" y="318" width="280" height="126" rx="22" class="box"/>
+    <text x="76" y="355" class="t h" font-size="22">定義擷取內容</text><text x="76" y="388" class="m" font-size="17">ACCEPT／REJECT／ALL</text><text x="76" y="416" class="m" font-size="16">1 或 10 分鐘＋自訂欄位</text>
+    <rect x="48" y="491" width="280" height="126" rx="22" class="box"/>
+    <text x="76" y="528" class="t h" font-size="22">保護控制面</text><text x="76" y="561" class="m" font-size="17">最小 IAM／MFA／短期角色</text><text x="76" y="589" class="m" font-size="16">CloudTrail 記錄建立與刪除</text>
+  </g>
+  <path d="M328 208H386" class="line"/><path d="M328 381H386" class="line"/><path d="M328 554H386" class="line"/>
+
+  <g filter="url(#shadow)">
+    <rect x="386" y="132" width="430" height="510" rx="30" fill="#0b1930" stroke="url(#accent)" stroke-width="4"/>
+    <rect x="416" y="158" width="370" height="70" rx="18" fill="url(#accent)"/>
+    <text x="601" y="189" text-anchor="middle" fill="#071426" font-family="Inter,'Noto Sans TC',sans-serif" font-size="24" font-weight="900">Flow Log Subscription</text>
+    <text x="601" y="215" text-anchor="middle" fill="#27364d" font-family="Inter,'Noto Sans TC',sans-serif" font-size="15">資料在網路路徑外收集，不攔截也不放行封包</text>
+    <rect x="422" y="270" width="358" height="116" rx="20" fill="#17354a" stroke="#38bdf8" stroke-width="2"/>
+    <text x="448" y="307" class="t h" font-size="21">每個 flow 的中繼資料</text><text x="448" y="339" class="m" font-size="16">來源／目的／Port／Protocol</text><text x="448" y="367" class="m" font-size="15">Packets／Bytes／Action／Status</text>
+    <rect x="422" y="420" width="358" height="116" rx="20" fill="#30253c" stroke="#fb7185" stroke-width="2"/>
+    <text x="448" y="457" class="t h" font-size="21">不是封包內容</text><text x="448" y="489" class="m" font-size="16">看不到 Payload、TLS 內容或身分</text><text x="448" y="517" class="m" font-size="15">可能延遲、缺欄位或 SKIPDATA</text>
+    <text x="601" y="585" text-anchor="middle" class="m" font-size="16">格式建立後不可直接修改；需重建 subscription</text>
+    <text x="601" y="614" text-anchor="middle" class="m" font-size="15">日誌交付採 best effort，不能當同步阻擋控制</text>
+  </g>
+
+  <path d="M816 387H874" class="line"/>
+  <g filter="url(#shadow)">
+    <rect x="874" y="145" width="278" height="112" rx="20" fill="#13324b" stroke="#34d399" stroke-width="2"/>
+    <text x="900" y="182" class="t h" font-size="21">CloudWatch Logs</text><text x="900" y="214" class="m" font-size="15">近即時查詢、Metric Filter</text><text x="900" y="238" class="m" font-size="14">Alarm 與事件回應</text>
+    <rect x="874" y="286" width="278" height="112" rx="20" fill="#332b18" stroke="#fbbf24" stroke-width="2"/>
+    <text x="900" y="323" class="t h" font-size="21">Amazon S3</text><text x="900" y="355" class="m" font-size="15">集中保存、Parquet、Athena</text><text x="900" y="379" class="m" font-size="14">生命週期與跨區復原</text>
+    <rect x="874" y="427" width="278" height="112" rx="20" class="box"/>
+    <text x="900" y="464" class="t h" font-size="21">Data Firehose</text><text x="900" y="496" class="m" font-size="15">轉換、壓縮與下游交付</text><text x="900" y="520" class="m" font-size="14">監控失敗與備援目的地</text>
+    <rect x="874" y="568" width="278" height="112" rx="20" fill="#3a2130" stroke="#fb7185" stroke-width="2"/>
+    <text x="900" y="605" class="t h" font-size="21">調查與修正</text><text x="900" y="637" class="m" font-size="15">異常來源／拒絕暴增／出口</text><text x="900" y="661" class="m" font-size="14">修正規則後重新驗證</text>
+  </g>
+
+  <rect x="48" y="730" width="1104" height="162" rx="28" fill="#0b1930" stroke="#304d70" stroke-width="2"/>
+  <text x="76" y="769" class="t h" font-size="24">安全與韌性閉環</text>
+  <circle cx="90" cy="817" r="17" fill="#ff9900"/><text x="90" y="823" text-anchor="middle" fill="#071426" font-family="Inter" font-weight="900">1</text><text x="120" y="823" class="m" font-size="16">目的地以 KMS、最小權限與不可任意刪除政策保護</text>
+  <circle cx="484" cy="817" r="17" fill="#8fe8ff"/><text x="484" y="823" text-anchor="middle" fill="#071426" font-family="Inter" font-weight="900">2</text><text x="514" y="823" class="m" font-size="16">監控 NODATA／SKIPDATA、交付延遲、成本與保留期</text>
+  <circle cx="894" cy="817" r="17" fill="#34d399"/><text x="894" y="823" text-anchor="middle" fill="#071426" font-family="Inter" font-weight="900">3</text><text x="924" y="823" class="m" font-size="16">備份、跨區複製與查詢復原定期演練</text>
+  <text x="76" y="862" class="m" font-size="15">共同責任：AWS 維護收集與交付服務；客戶決定覆蓋範圍、欄位、目的地、權限、保留、告警與事件處置。</text>
+</svg>

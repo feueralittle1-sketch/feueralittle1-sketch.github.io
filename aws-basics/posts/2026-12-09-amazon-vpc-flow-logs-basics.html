@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AWS 基礎介紹｜Amazon VPC Flow Logs：網路流量中繼資料、分析與證據治理</title>
+  <meta name="description" content="理解 Amazon VPC Flow Logs 的收集範圍、流量紀錄欄位、交付目的地、查詢告警、成本、安全控制與共同責任。" />
+  <link rel="canonical" href="https://www.2gwine.com/aws-basics/posts/2026-12-09-amazon-vpc-flow-logs-basics.html" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="Amazon VPC Flow Logs：網路流量中繼資料、分析與證據治理" />
+  <meta property="og:description" content="從 VPC、子網路與網路介面收集 IP 流量中繼資料，建立可查詢、可告警、可保存的網路證據。" />
+  <meta property="og:url" content="https://www.2gwine.com/aws-basics/posts/2026-12-09-amazon-vpc-flow-logs-basics.html" />
+  <meta property="og:image" content="https://www.2gwine.com/aws-basics/assets/amazon-vpc-flow-logs-flow.svg" />
+  <meta property="article:published_time" content="2026-12-09T21:30:00+08:00" />
+  <meta property="article:author" content="Dr. William" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Amazon VPC Flow Logs：網路流量中繼資料、分析與證據治理" />
+  <meta name="twitter:description" content="掌握 Flow Log 範圍、欄位、目的地、查詢、告警、限制、成本與安全治理。" />
+  <meta name="twitter:image" content="https://www.2gwine.com/aws-basics/assets/amazon-vpc-flow-logs-flow.svg" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>body{margin:0;color:#e6eefc;background:radial-gradient(circle at 15% 5%,rgba(255,153,0,.11),transparent 24%),linear-gradient(180deg,#07111f,#0b1730 42%,#050c18);font-family:"Inter","Noto Sans TC",system-ui,sans-serif;overflow-x:hidden}.glass{background:rgba(13,26,46,.76);border:1px solid rgba(255,255,255,.09);box-shadow:0 16px 60px rgba(0,0,0,.25);backdrop-filter:blur(20px)}.prose p,.prose li{color:#c6d4eb;line-height:1.9}.prose h2{font-size:1.75rem;line-height:1.3;margin-top:2.4rem;margin-bottom:1rem;color:#fff;font-weight:800}.prose h3{font-size:1.2rem;margin-top:1.6rem;margin-bottom:.7rem;color:#ffcb8a;font-weight:800}.prose ul,.prose ol{padding-left:1.4rem}.prose ul{list-style:disc}.prose ol{list-style:decimal}.prose strong{color:#fff}.muted{color:#a8bad8}.chip{border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.05)}a{color:#8fe8ff;overflow-wrap:anywhere}.diagram{background:#081426;border:1px solid rgba(255,255,255,.1)}.diagram img{max-height:1500px;object-fit:contain}.warning{border-left:4px solid #fb7185;background:rgba(251,113,133,.09)}code{overflow-wrap:anywhere}@media(max-width:640px){.prose h2{font-size:1.45rem}.diagram{padding:.35rem!important}.diagram img{max-height:none}}</style>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Amazon VPC Flow Logs：網路流量中繼資料、分析與證據治理","description":"理解 Amazon VPC Flow Logs 的收集範圍、流量紀錄欄位、交付目的地、查詢告警、成本、安全控制與共同責任。","datePublished":"2026-12-09T21:30:00+08:00","dateModified":"2026-12-09T21:30:00+08:00","inLanguage":"zh-Hant","author":{"@type":"Person","name":"Dr. William"},"publisher":{"@type":"Person","name":"Dr. William"},"mainEntityOfPage":"https://www.2gwine.com/aws-basics/posts/2026-12-09-amazon-vpc-flow-logs-basics.html","image":"https://www.2gwine.com/aws-basics/assets/amazon-vpc-flow-logs-flow.svg","isPartOf":{"@type":"CollectionPage","name":"AWS 基礎介紹","url":"https://www.2gwine.com/aws-basics/"}}</script>
+
+  <link rel="prev" href="./2026-12-08-amazon-vpc-network-access-analyzer-basics.html" />
+</head>
+<body>
+<header class="max-w-5xl mx-auto px-4 pt-6"><nav aria-label="主要導覽" class="glass rounded-2xl px-5 py-4 flex flex-wrap justify-between gap-3"><a class="font-bold text-white no-underline" href="../../index.html">Dr. William</a><a href="../index.html">AWS 基礎介紹</a></nav></header>
+<main class="max-w-5xl mx-auto px-4 py-10"><article class="glass rounded-3xl p-5 sm:p-8 md:p-12">
+<div class="flex flex-wrap gap-2 mb-5"><span class="chip rounded-full px-3 py-1 text-sm">AWS 基礎介紹</span><span class="chip rounded-full px-3 py-1 text-sm">網路可觀測性</span><span class="chip rounded-full px-3 py-1 text-sm">2026-12-09</span></div>
+<h1 class="text-4xl md:text-6xl font-black leading-tight my-5">Amazon VPC Flow Logs：網路流量中繼資料、分析與證據治理</h1>
+<p class="text-xl leading-9 muted">Amazon VPC Flow Logs 收集進出 VPC、子網路或網路介面的 IP 流量中繼資料，並交付到 CloudWatch Logs、Amazon S3 或 Amazon Data Firehose。它適合建立網路故障排查、安全調查、流量基線與稽核證據，但不包含封包內容，不是即時封包攔截器，也不會自動阻擋惡意連線。</p>
+<p class="mt-5 muted">作者：Dr. William｜查閱與發布：2026-12-09</p>
+<div class="prose max-w-none mt-10">
+<div class="warning rounded-2xl p-5"><strong>證據邊界提醒：</strong>Flow Logs 採 best effort 收集與交付，紀錄可能延遲或出現 <code>SKIPDATA</code>。沒有紀錄不代表沒有流量，<code>ACCEPT</code> 也只表示流量通過所觀察網路介面的 Security Group 與 NACL，不代表應用授權、身分驗證或資料處理一定安全。</div>
+
+<h2>服務定位</h2>
+<p><strong>Amazon VPC Flow Logs</strong> 是 Amazon VPC 的網路遙測功能。建立 flow log 後，服務會在選定資源範圍收集 IP 流量的中繼資料，例如來源與目的位址、來源與目的連接埠、協定、封包數、位元組數、開始與結束時間、接受或拒絕動作，以及紀錄狀態。</p>
+<p>Flow Logs 在流量路徑之外收集資訊，建立或刪除 flow log 不會改變 Security Group、Network ACL、route table、AWS Network Firewall 或應用程式的放行結果。它屬於觀測與證據層，不是網路控制層；需要阻擋、深度檢測或內容辨識時，仍須使用適合的安全控制。</p>
+
+<h2>核心概念</h2>
+<div class="grid md:grid-cols-2 gap-4">
+<section class="chip rounded-2xl p-5"><h3 class="mt-0">收集範圍與流量類型</h3><ul>
+<li><strong>資源層級：</strong>可對 VPC、子網路或單一網路介面建立 flow log；VPC 或子網路層級會涵蓋既有與後續建立的網路介面。</li>
+<li><strong>Traffic type：</strong>可收集 <code>ACCEPT</code>、<code>REJECT</code> 或 <code>ALL</code>。只收集拒絕可降低量體，但會失去正常流量基線與部分事件脈絡。</li>
+<li><strong>聚合間隔：</strong>可要求 1 分鐘或 10 分鐘最大聚合間隔；實際紀錄可能依網路介面類型採更短間隔。</li>
+<li><strong>方向判讀：</strong>同一連線可能在不同 ENI、NAT、負載平衡器或中介元件留下多筆紀錄，分析時須結合 interface ID 與架構。</li>
+</ul></section>
+<section class="chip rounded-2xl p-5"><h3 class="mt-0">格式、狀態與目的地</h3><ul>
+<li><strong>預設與自訂格式：</strong>自訂格式可加入 TCP flags、封包來源／目的、AWS service、流向、流量路徑與其他欄位；建立後若要改格式，通常需要建立新的 flow log。</li>
+<li><strong>Log status：</strong><code>OK</code> 表示正常記錄，<code>NODATA</code> 表示聚合期間沒有符合流量，<code>SKIPDATA</code> 表示部分紀錄因內部容量限制或錯誤被略過。</li>
+<li><strong>CloudWatch Logs：</strong>適合 Logs Insights、metric filters、alarms 與較快的事件調查。</li>
+<li><strong>S3／Data Firehose：</strong>S3 適合大量、長期、Parquet 與 Athena 查詢；Data Firehose 適合轉換、壓縮與交付到支援目的地。</li>
+</ul></section>
+</div>
+
+<h2>適合與不適合的使用情境</h2>
+<h3>適合的情境</h3><ul>
+<li>調查 Security Group 或 NACL 為何拒絕連線，確認來源、目的、協定、連接埠與觀察介面。</li>
+<li>建立正常東西向與南北向流量基線，偵測拒絕流量暴增、異常出口、掃描、非預期跨網段連線或資料傳輸量變化。</li>
+<li>把多帳號、多 Region 的 Flow Logs 集中到受控日誌帳號與 S3 資料湖，以 Athena、CloudWatch Logs Insights 或 SIEM 查詢。</li>
+<li>驗證網路變更、事故處置或災難復原後，必要路徑是否產生預期的接受紀錄，非必要路徑是否被拒絕。</li>
+<li>將流量證據與 CloudTrail、DNS、負載平衡器、WAF、Network Firewall、作業系統、應用與身分日誌建立事件時間線。</li>
+</ul>
+<h3>不適合或不能單獨完成</h3><ul>
+<li>查看 HTTP 內容、DNS 查詢內容、TLS 明文、檔案、資料庫查詢或惡意 Payload；Flow Logs 不是 packet capture。</li>
+<li>即時阻擋來源、修正 Security Group 或停止資料外洩；它只記錄，不執行封鎖與自動修復。</li>
+<li>僅靠 <code>ACCEPT</code> 證明使用者已獲授權，或僅靠 <code>REJECT</code> 證明攻擊成功；還須關聯身分與應用證據。</li>
+<li>保證每個封包都有紀錄或交付時間固定；best effort、聚合、延遲與 <code>SKIPDATA</code> 都是分析限制。</li>
+<li>取代 Reachability Analyzer、Network Access Analyzer、Traffic Mirroring、WAF、IDS／IPS、EDR 或應用可觀測性。</li>
+</ul>
+
+<h2>示意故事案例：訂單平台的異常出口與拒絕流量調查</h2>
+<p><strong>以下為示意案例，不代表特定企業或正式部署。</strong> 一個訂單平台將公開入口放在 Application Load Balancer 後方，應用服務位於私有子網路，資料庫只允許應用層連入。團隊在正式 VPC 建立 <code>ALL</code> flow log，使用包含 interface ID、來源／目的、封包來源／目的、流向、traffic path、bytes、action 與 log status 的自訂格式，交付到集中式 S3，並把關鍵拒絕與高風險出口訊號同步納入 CloudWatch 告警。</p>
+<p>某次部署後，資料庫子網路的拒絕流量突然增加。Flow Logs 顯示新應用 ENI 使用錯誤目的連接埠；CloudTrail 則顯示同一部署時段有 Security Group 變更。團隊先回復 IaC，再產生測試交易確認必要連線恢復。另一組告警發現私有應用對非核准外部位址持續傳送大量位元組，團隊將 Flow Logs 與 NAT、DNS、應用及 GuardDuty 證據關聯，隔離工作負載並進行事件調查。</p>
+<p>所有查詢都使用受控角色與短期憑證。S3 目的地採 KMS、版本與生命週期管理；查詢結果存放於獨立受控位置。任何 credential、Access Key、Secret Key、Token、密碼或 cookie 值都不得寫入標籤、查詢範本、儀表板、工單或公開圖解，必要示例只使用 [REDACTED]。</p>
+
+<figure class="diagram rounded-2xl p-3 sm:p-5 my-7"><picture><source media="(max-width: 640px)" srcset="../assets/amazon-vpc-flow-logs-flow-mobile.svg" /><img class="w-full h-auto mx-auto" loading="lazy" src="../assets/amazon-vpc-flow-logs-flow.svg" alt="示意：Amazon VPC Flow Logs 從 VPC、子網路或網路介面收集接受與拒絕的流量中繼資料，交付至 CloudWatch Logs、Amazon S3 或 Amazon Data Firehose，再進行查詢、告警、調查與修正" /></picture><figcaption class="muted text-sm mt-3 px-2 pb-2">原創示意圖：先定義覆蓋範圍與欄位，再保護交付目的地、監控資料品質，最後把查詢與告警連接到調查、修正及復原驗證。</figcaption></figure>
+
+<h2>建置或運作流程</h2>
+<ol>
+<li>盤點帳號、Regions、VPC、子網路、ENI、IPv4／IPv6、公開入口、NAT、負載平衡器、Transit Gateway、端點、資料層與法規保留需求。</li>
+<li>先定義問題：故障排查、安全偵測、流量基線、稽核或長期分析；不同目的會影響 <code>ACCEPT</code>／<code>REJECT</code>／<code>ALL</code>、欄位與目的地。</li>
+<li>選擇 VPC、子網路或 ENI 層級。以 VPC／子網路建立廣泛覆蓋，以 ENI 建立高敏感或短期專項觀測，並避免重複 subscription 造成資料與成本重疊。</li>
+<li>設計自訂格式，至少保留 version、account ID、interface ID、來源／目的位址與連接埠、protocol、packets、bytes、start、end、action、log status；依需求加入 flow direction、traffic path、TCP flags 與 AWS service 欄位。</li>
+<li>決定最大聚合間隔。事故調查與較快告警可採 1 分鐘；大規模長期分析可評估 10 分鐘與資料量差異。</li>
+<li>選擇目的地：CloudWatch Logs 用於查詢與告警，S3 用於集中保存與 Athena，Data Firehose 用於轉換與下游整合。正式環境可依需求採多個 flow logs 分工，但要控制重複成本。</li>
+<li>建立目的地與服務所需權限。人員透過 IAM Identity Center、MFA 與短期角色管理；自動化使用工作負載角色，不建立長期 Access Key。</li>
+<li>對 CloudWatch Logs log group、S3 bucket、Firehose stream、Athena 結果與相關金鑰套用最小權限、KMS、資源政策、保留期、刪除防護與跨帳號邊界。</li>
+<li>建立查詢與偵測：拒絕流量突增、管理連接埠、非核准來源、異常出口、封包／位元組基線偏移、<code>SKIPDATA</code>、交付失敗與高成本變化。</li>
+<li>用已知允許與拒絕測試流量驗證欄位、方向、時間、介面、目的地、查詢及告警；不能只確認資源狀態顯示 Active。</li>
+<li>以 CloudTrail 記錄 flow log 建立、刪除、權限與目的地變更；將告警連接到具責任人、時限、證據保存與升級條件的事件流程。</li>
+<li>定期檢查未覆蓋 ENI、重複 flow logs、過期例外、未使用查詢、日誌量、S3 小檔案、CloudWatch ingestion、Athena 掃描與 Firehose 交付成本。</li>
+<li>將 Flow Logs、查詢範本、告警、bucket policy、KMS、生命週期與跨帳號設定納入 Infrastructure as Code、版本控制與雙人審查。</li>
+<li>備份或複寫需要長期保存的日誌與查詢設定，並在跨區復原環境重新建立 flow logs、目的地、權限、告警與實際流量驗證。</li>
+</ol>
+
+<h2>成本、可用性與維運考量</h2>
+<p>VPC Flow Logs 的總成本通常不只一項服務費。CloudWatch Logs 可能包含資料擷取、儲存、查詢與資料處理；S3 可能包含儲存、請求、生命週期、跨區複寫與 Athena 掃描；Data Firehose 可能依擷取與轉換計費；跨帳號、跨 Region、KMS、通知、SIEM 與資料傳輸也可能增加費用。正式估算應依目標 Region 的查閱當日 Pricing、實際日誌量、欄位數、聚合間隔、壓縮格式、保留期及查詢頻率計算。</p>
+<p><code>ALL</code> 提供最完整脈絡，但量體最大；只收集 <code>REJECT</code> 可降低量體，卻無法建立正常流量基線。S3 的 Parquet 格式與按小時分區可改善分析效率，CloudWatch Logs 適合較快的互動查詢與告警。選型不應只比較單位價格，還要計入調查速度、稽核需求、資料工程維護與漏失脈絡的風險。</p>
+<p>Flow Logs 是區域資源與遙測能力，不會提升工作負載資料平面的可用性。日誌交付採 best effort，目的地、查詢服務、權限與金鑰也各有失效邊界。高韌性設計要監控 <code>NODATA</code>／<code>SKIPDATA</code>、交付錯誤與告警管線，並依 RTO／RPO 建立 S3 版本、跨區複寫、查詢結果保護、IaC 重建與定期復原演練。</p>
+
+<h2>VPC Flow Logs 特有資安風險與控制</h2>
+<ul>
+<li><strong>覆蓋缺口：</strong>只對少數 ENI 建立 flow log，新的工作負載可能無紀錄。以 VPC／子網路層級涵蓋基線，並用 Config、資產清冊或 IaC 檢查未覆蓋資源。</li>
+<li><strong>只收集 REJECT：</strong>無法辨識已被允許的掃描、異常出口或資料傳輸。依資料分類與威脅模型決定是否對高風險區域收集 <code>ALL</code>。</li>
+<li><strong>把 ACCEPT 當成合法：</strong><code>ACCEPT</code> 不驗證業務授權、使用者身分或內容安全。關聯應用、IAM、DNS、WAF、作業系統與資料庫證據。</li>
+<li><strong>把無紀錄當成無流量：</strong>best effort、聚合、未支援流量、交付延遲與 <code>SKIPDATA</code> 都可能造成空白。對資料品質與交付失敗建立獨立告警。</li>
+<li><strong>自訂格式缺少關鍵欄位：</strong>沒有 interface ID、flow direction、traffic path 或 log status 會增加誤判。先以已知流量驗證 schema，再正式推廣。</li>
+<li><strong>紀錄重複與成本失控：</strong>VPC、子網路與 ENI subscription 重疊會產生重複資料。建立中央清冊、Owner、用途、保留期與刪除條件。</li>
+<li><strong>目的地可被竄改或刪除：</strong>對 log group、S3 bucket、Firehose、Athena 結果與 KMS 使用分離權限、版本、保留、刪除告警及必要的不可變控制。</li>
+<li><strong>跨帳號政策過寬：</strong>中央日誌帳號若允許過度寬鬆的 principal 或來源，可能被未授權寫入或讀取。限制組織、帳號、來源 ARN、加密金鑰與前綴。</li>
+<li><strong>敏感拓撲外洩：</strong>Flow Logs 可揭露內部 IP、服務連線、連接埠與流量量體。限制查詢角色、遮蔽不必要輸出，避免把原始紀錄貼入公開工單。</li>
+<li><strong>秘密混入周邊系統：</strong>Flow Logs 本身不記錄 Payload，但標籤、儀表板、查詢名稱與工單仍不得放入 credential、Access Key、Secret Key、Token、密碼或 cookie；秘密使用 Secrets Manager 或 Parameter Store。</li>
+<li><strong>控制面被關閉：</strong>攻擊者可能刪除 flow log、改目的地或縮短保留期。以最小 IAM 權限、MFA／短期憑證、SCP、CloudTrail 與高風險 API 告警保護。</li>
+<li><strong>只有日誌、沒有處置：</strong>累積資料不等於偵測能力。每個告警都要有查詢、責任人、證據保存、隔離、修正、復原與事後檢討流程。</li>
+<li><strong>復原後失去可觀測性：</strong>新 Region 或新帳號恢復工作負載時可能漏建 flow logs。把 subscription、目的地、KMS、告警與驗證流量納入 DR runbook。</li>
+</ul>
+
+<h2>共同責任邊界</h2>
+<p>AWS 負責 VPC Flow Logs 受管收集與交付功能、底層基礎設施、安全與服務可用性，並維護支援欄位、目的地整合及相關 API。AWS 不替客戶決定哪些資源要覆蓋、哪些欄位足以調查、紀錄保留多久、何種流量異常、誰可查詢，或如何處置事件。</p>
+<p>客戶負責 Flow Logs 覆蓋、traffic type、格式、聚合間隔、目的地、IAM 最小權限、MFA／短期憑證、網路隔離、公開存取、KMS、Secrets Manager／Parameter Store、CloudTrail／CloudWatch、告警、成本、備份與跨區復原。客戶也必須理解 Flow Logs 不含 Payload 且採 best effort，並以其他網路、安全、身分及應用證據補足分析。</p>
+
+<h2>建置與驗證可執行檢查清單</h2>
+<ul>
+<li>□ 帳號、Regions、VPC、子網路、ENI、IPv4／IPv6、公開入口、出口與敏感資料層已盤點。</li>
+<li>□ 每個 flow log 都有明確用途、Owner、覆蓋範圍、traffic type、保留期與刪除條件。</li>
+<li>□ 高風險正式環境已評估 <code>ALL</code>，而非只因成本預設收集 <code>REJECT</code>。</li>
+<li>□ 自訂格式包含調查所需的 interface ID、位址、連接埠、protocol、packets、bytes、時間、action 與 log status。</li>
+<li>□ 已依需求加入 flow direction、traffic path、TCP flags、packet source／destination 與 AWS service 欄位。</li>
+<li>□ 已確認最大聚合間隔、時區與查詢時間窗，不把聚合開始／結束時間當成精確封包時間。</li>
+<li>□ CloudWatch Logs、S3 或 Data Firehose 的選擇符合查詢速度、保留、格式、成本與復原需求。</li>
+<li>□ 維運人員使用 IAM Identity Center、MFA 與短期角色，自動化不使用長期 Access Key。</li>
+<li>□ Flow log 建立、刪除、讀取、目的地寫入與 KMS 權限均符合最小權限並適當分離。</li>
+<li>□ S3 bucket、log group、Firehose stream、Athena 結果與金鑰已限制公開及跨帳號存取。</li>
+<li>□ 已用已知 ACCEPT、REJECT、IPv4、IPv6 與跨網段流量驗證欄位、介面、方向和目的地。</li>
+<li>□ <code>NODATA</code>、<code>SKIPDATA</code>、交付失敗、資料量驟降與資料量暴增已有監控。</li>
+<li>□ 拒絕暴增、管理連接埠、異常出口、掃描與非核准來源已有查詢、告警及處置手冊。</li>
+<li>□ Flow Logs 能與 CloudTrail、CloudWatch、DNS、WAF、Network Firewall、系統與應用日誌關聯。</li>
+<li>□ CloudTrail 已監控 flow log、目的地、bucket policy、KMS、保留期與告警規則變更。</li>
+<li>□ VPC、子網路與 ENI 層級沒有非必要重複 subscription，成本歸屬與預算告警已建立。</li>
+<li>□ S3 分區、壓縮、Parquet、生命週期與 Athena 掃描範圍已依量體評估。</li>
+<li>□ 日誌保存、版本、刪除保護、備份與跨區複寫符合 RTO、RPO、稽核與法規需求。</li>
+<li>□ DR 環境重建後會自動建立 Flow Logs、目的地、KMS、查詢與告警，並產生測試流量驗證。</li>
+<li>□ 程式碼、標籤、查詢、儀表板、工單、公開頁與日誌沒有 credential、Access Key、Secret Key、Token、密碼或 cookie 值。</li>
+</ul>
+
+<h2>AWS 官方一手來源</h2>
+<ul>
+<li><a href="https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs.html" target="_blank" rel="noopener noreferrer">VPC Flow Logs</a>（查閱：2026-12-09）</li>
+<li><a href="https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs-basics.html" target="_blank" rel="noopener noreferrer">VPC Flow Logs basics</a>（查閱：2026-12-09）</li>
+<li><a href="https://docs.aws.amazon.com/vpc/latest/userguide/flow-log-records.html" target="_blank" rel="noopener noreferrer">Flow log records</a>（查閱：2026-12-09）</li>
+<li><a href="https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs-cwl.html" target="_blank" rel="noopener noreferrer">Publish flow logs to CloudWatch Logs</a>（查閱：2026-12-09）</li>
+<li><a href="https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs-s3.html" target="_blank" rel="noopener noreferrer">Publish flow logs to Amazon S3</a>（查閱：2026-12-09）</li>
+<li><a href="https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs-firehose.html" target="_blank" rel="noopener noreferrer">Publish flow logs to Amazon Data Firehose</a>（查閱：2026-12-09）</li>
+<li><a href="https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs-iam-role.html" target="_blank" rel="noopener noreferrer">IAM role for publishing flow logs to CloudWatch Logs</a>（查閱：2026-12-09）</li>
+<li><a href="https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs-limitations.html" target="_blank" rel="noopener noreferrer">Flow Logs limitations</a>（查閱：2026-12-09）</li>
+<li><a href="https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/AnalyzingLogData.html" target="_blank" rel="noopener noreferrer">Analyze log data with CloudWatch Logs Insights</a>（查閱：2026-12-09）</li>
+<li><a href="https://docs.aws.amazon.com/athena/latest/ug/vpc-flow-logs.html" target="_blank" rel="noopener noreferrer">Query VPC flow logs using Amazon Athena</a>（查閱：2026-12-09）</li>
+<li><a href="https://aws.amazon.com/cloudwatch/pricing/" target="_blank" rel="noopener noreferrer">Amazon CloudWatch Pricing</a>（查閱：2026-12-09）</li>
+<li><a href="https://aws.amazon.com/s3/pricing/" target="_blank" rel="noopener noreferrer">Amazon S3 Pricing</a>（查閱：2026-12-09）</li>
+<li><a href="https://aws.amazon.com/firehose/pricing/" target="_blank" rel="noopener noreferrer">Amazon Data Firehose Pricing</a>（查閱：2026-12-09）</li>
+<li><a href="https://aws.amazon.com/athena/pricing/" target="_blank" rel="noopener noreferrer">Amazon Athena Pricing</a>（查閱：2026-12-09）</li>
+<li><a href="https://docs.aws.amazon.com/AWSEC2/latest/APIReference/logging-using-cloudtrail.html" target="_blank" rel="noopener noreferrer">Log Amazon EC2 API calls with AWS CloudTrail</a>（查閱：2026-12-09）</li>
+<li><a href="https://aws.amazon.com/compliance/shared-responsibility-model/" target="_blank" rel="noopener noreferrer">AWS Shared Responsibility Model</a>（查閱：2026-12-09）</li>
+</ul>
+
+<h2>內容說明</h2>
+<p>本文依 2026-12-09 可查閱的 AWS 官方文件整理。支援欄位、目的地、Regions、限制、定價與日誌服務能力可能調整；正式導入前應以目標帳戶與 Region 的最新文件、Pricing、組織政策、資料分類、網路 IaC、資安與法遵審查、實際流量測試及復原演練為準。</p>
+</div>
+<nav aria-label="文章導覽" class="mt-10 pt-8 border-t border-white/10 grid sm:grid-cols-2 gap-4"><a class="glass rounded-2xl p-5 block" href="./2026-12-08-amazon-vpc-network-access-analyzer-basics.html" rel="prev"><span class="muted text-sm">← 上一篇文章</span><strong class="block text-white mt-2">Amazon VPC Network Access Analyzer：網路存取範圍與暴露路徑分析</strong></a><span aria-disabled="true" class="glass rounded-2xl p-5 block opacity-60 sm:text-right"><span class="muted text-sm">下一篇文章 →</span><strong class="block text-white mt-2">本系列最新文章</strong></span></nav>
+</article></main>
+<footer class="max-w-5xl mx-auto px-4 pb-12 text-center muted"><p>© 2026 Dr. William · AWS 基礎介紹</p></footer>
+</body></html>
