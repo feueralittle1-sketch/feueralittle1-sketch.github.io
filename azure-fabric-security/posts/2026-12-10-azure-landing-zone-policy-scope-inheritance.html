@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-Hant"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Azure Landing Zone 管理群組與訂用帳戶：Policy 範圍、繼承與例外｜Dr. William</title>
+<meta name="description" content="以三張原創圖解說明 Azure Landing Zone 的管理群組、訂用帳戶與 Azure Policy 範圍，並建立繼承、排除、豁免、修復及合規證據的治理流程。">
+<meta name="author" content="Dr. William"><meta name="robots" content="index,follow">
+<link rel="canonical" href="https://www.2gwine.com/azure-fabric-security/posts/2026-12-10-azure-landing-zone-policy-scope-inheritance.html">
+<link rel="stylesheet" href="../assets/series.css">
+<meta property="og:type" content="article"><meta property="og:locale" content="zh_TW">
+<meta property="og:title" content="Azure Landing Zone 管理群組與訂用帳戶：Policy 範圍、繼承與例外">
+<meta property="og:description" content="政策放在哪一層、哪些資源被排除、例外為何存在，都必須成為可查驗的治理證據。">
+<meta property="og:url" content="https://www.2gwine.com/azure-fabric-security/posts/2026-12-10-azure-landing-zone-policy-scope-inheritance.html">
+<meta property="og:image" content="https://www.2gwine.com/azure-fabric-security/assets/policy-scope-inheritance.svg">
+<meta name="twitter:card" content="summary"><meta name="twitter:title" content="Azure Landing Zone 的 Policy 範圍、繼承與例外"><meta name="twitter:description" content="從管理群組到訂用帳戶，建立可追溯的 Azure Policy 指派與合規證據。">
+<meta property="article:published_time" content="2026-12-10T21:31:00+08:00"><meta property="article:modified_time" content="2026-12-10T21:31:00+08:00">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Azure Landing Zone 管理群組與訂用帳戶：Policy 範圍、繼承與例外","description":"說明 Azure Landing Zone 的管理群組、訂用帳戶與 Azure Policy 範圍，並建立繼承、例外及證據治理流程。","inLanguage":"zh-Hant","datePublished":"2026-12-10T21:31:00+08:00","dateModified":"2026-12-10T21:31:00+08:00","author":{"@type":"Person","name":"Dr. William","url":"https://www.2gwine.com/"},"mainEntityOfPage":"https://www.2gwine.com/azure-fabric-security/posts/2026-12-10-azure-landing-zone-policy-scope-inheritance.html","image":"https://www.2gwine.com/azure-fabric-security/assets/policy-scope-inheritance.svg","isPartOf":{"@type":"CreativeWorkSeries","name":"Microsoft Fabric 與 Azure Landing Zone 資安治理"}}</script>
+</head><body><a class="skip" href="#content">跳至正文</a>
+<header><nav aria-label="主要導覽"><a href="/">Dr. William</a><a href="../">系列首頁</a><a href="/aws-basics/">AWS 歷史文章</a></nav></header>
+<main id="content"><article>
+<p class="eyebrow">AZURE LANDING ZONE · SECURITY / 02</p>
+<h1>Azure Landing Zone 管理群組與訂用帳戶：Policy 範圍、繼承與例外</h1>
+<p class="lead">政策寫得正確，只完成一半；指派在哪一層、排除了誰、修復由誰執行，以及證據何時更新，才決定治理是否真的落地。</p>
+<p class="meta">Dr. William · <time datetime="2026-12-10">2026 年 12 月 10 日</time> · Landing Zone／Azure Policy</p>
+<div class="callout"><strong>本文邊界：</strong>焦點是 Azure Resource Manager 階層中的管理群組、訂用帳戶與 Azure Policy。政策只能評估支援的 Azure 資源與屬性；不能據此推定 Microsoft Fabric 工作區角色、OneLake 資料權限或所有應用程式資料面授權已受到相同控制。</div>
+
+<section><h2>01｜技術定位：管理群組是治理範圍，不是組織圖的複製品</h2>
+<p>管理群組位於訂用帳戶之上，適合聚合具有相同安全、治理與合規需求的訂用帳戶。指派到管理群組的 Azure Policy 與適用控制會向下影響子管理群組、訂用帳戶、資源群組及資源；每個管理群組與訂用帳戶只有一個父層，因此階層設計會直接影響繼承範圍。<a href="#s1">[1]</a></p>
+<p>Cloud Adoption Framework 建議依治理需求設計階層，而不是照搬公司部門；也建議限制根管理群組上的政策指派數量，降低下層除錯與例外管理的複雜度。工作負載團隊通常不應只因位於某個管理群組，就取得該層大範圍 RBAC 權限。<a href="#s2">[2]</a></p>
+<div class="diagram"><div><h3>範圍由上而下，責任不能只往下丟</h3><p>平台團隊維護管理群組、共用政策與例外流程；訂用帳戶擁有者負責工作負載資源、修復與證據；應用與資料擁有者仍需管理資源內部的身分、資料與設定。</p><p><strong>架構建議：</strong>只把真正跨多個訂用帳戶且長期穩定的基線放在較高層。環境、法規或資料駐留需求不同時，使用可解釋的管理群組或訂用帳戶邊界，而不是在根層堆疊大量排除。</p></div><figure><img src="../assets/policy-scope-inheritance.svg" width="360" height="450" alt="原創圖解：Azure Policy 從管理群組向訂用帳戶與資源繼承，平台與工作負載團隊分別承擔治理責任"><figcaption>圖 1｜繼承傳遞政策評估範圍，不會自動轉移工作負載的操作責任。</figcaption></figure></div>
+</section>
+
+<section><h2>02｜示意案例：正式環境要封鎖公網，沙盒先稽核再改善</h2>
+<p>假設某組織有平台、正式工作負載與沙盒三類訂用帳戶。這是<strong>示意情境</strong>，不是實際客戶案例。正式環境準備採用限制公開網路存取的政策；沙盒仍有舊系統待改造，若立即套用拒絕效果，可能中斷必要測試。</p>
+<p>可先在共同上層配置稽核基線，再於正式環境所在範圍採用較嚴格效果；沙盒的差異必須記錄擁有者、風險、改善期限與驗證方式。若需求是永久不納入評估，可使用排除範圍；若資源仍屬政策範圍，但因暫時豁免或已有替代控制而不評估，則應使用具理由的政策豁免。兩者的合規語意不同。<a href="#s5">[5]</a><a href="#s6">[6]</a></p>
+<div class="diagram"><div><h3>排除、豁免與分階段上線</h3><ul><li><strong>排除（notScopes）：</strong>資源不被評估，也不計入合規結果。</li><li><strong>豁免（exemption）：</strong>保留與指派的關聯，但依豁免理由不評估，合規狀態可呈現為 Exempt。</li><li><strong>DoNotEnforce／Audit：</strong>適合先觀察影響，不應被當成已完成阻擋控制。</li><li><strong>資源選擇器：</strong>可縮小地區或資源類型等 rollout 範圍，仍須驗證實際適用性。</li></ul></div><figure><img src="../assets/policy-exception-decision.svg" width="360" height="450" alt="原創決策圖：依永久不評估、暫時豁免或分階段上線選擇 Azure Policy 排除、豁免或稽核模式"><figcaption>圖 2｜例外必須表達治理語意，不能只讓儀表板變綠。</figcaption></figure></div>
+<p>這種架構適合多訂用帳戶、需要共用基線與可追溯例外的環境。不適合只有少量、生命週期短且治理需求完全不同的資源，卻先建立過深階層；也不適合把 Azure Policy 當成防火牆、端點防護、資料分類、備份或應用程式授權的替代品。</p>
+</section>
+
+<section><h2>03｜Policy 範圍、RBAC 與資料面必須分開驗收</h2>
+<h3>Entra 身分與最小權限</h3>
+<p>建立與修改管理群組、政策指派、豁免及修復工作，應分配給不同角色並保留變更紀錄。Azure Policy 物件在其範圍內可被讀取；能建立政策指派的人，不應因此自動取得工作負載資源的廣泛管理權。需要 <code>deployIfNotExists</code> 或 <code>modify</code> 修復時，指派所使用的受控識別必須取得足夠但不過量的角色。<a href="#s4">[4]</a><a href="#s6">[6]</a></p>
+<h3>資料存取、分享與加密</h3>
+<p>政策可檢查部分 Azure 資源設定，例如特定公網、加密或診斷設定，但是否支援取決於資源類型、別名與效果。即使資源被標示合規，仍要分別測試資料平面角色、共用金鑰、應用程式身分、外部分享及實際加密路徑。對 Microsoft Fabric 而言，工作區與項目分享不會因 Azure 管理群組階層而自動繼承。</p>
+<h3>網路入口與出口</h3>
+<p>政策可以稽核或限制可評估的 Azure 網路設定，但不等於已驗證每條入口與出口流量。防火牆規則、路由、DNS、Private Endpoint、服務端公網設定與資料來源連線仍須做正向與拒絕測試。參考架構是設計起點，不是法律強制或所有工作負載的唯一拓樸。</p>
+<h3>稽核、復原與共同責任</h3>
+<p>Azure Policy 提供合規狀態與修復能力，但結果並非即時。標準合規重新評估週期為每 24 小時一次，大型指派完成時間沒有固定保證；建立或更新部分資源、指派與豁免會觸發額外評估。治理證據應記錄查詢時間、指派版本、實際範圍與例外，不能只保存一張沒有時間戳的儀表板截圖。<a href="#s7">[7]</a><a href="#s8">[8]</a></p>
+</section>
+
+<section><h2>04｜運作流程：從政策意圖到可重複查驗的證據</h2>
+<div class="diagram"><div><ol><li><strong>定義意圖：</strong>描述要降低的風險、適用環境、資源類型與不適用條件。</li><li><strong>選擇範圍：</strong>先確認管理群組與訂用帳戶邊界，再決定指派層級；避免為了方便直接放到根層。</li><li><strong>盤點重疊：</strong>列出父層與本層政策、參數、效果、排除、豁免及 RBAC。</li><li><strong>小範圍觀察：</strong>先用 Audit、DoNotEnforce 或受控 rollout 驗證誤判與營運影響。</li><li><strong>分階段執行：</strong>核准後再進入 Deny、Modify 或 DeployIfNotExists；修復識別採最小權限。</li><li><strong>正反測試：</strong>驗證合規部署成功，也驗證違規部署被偵測或阻擋；再檢查資料面與網路實際行為。</li><li><strong>保存證據：</strong>保存定義與指派版本、範圍、例外理由、期限、合規匯出、修復結果與負責人。</li></ol></div><figure><img src="../assets/policy-evidence-loop.svg" width="360" height="450" alt="原創流程圖：Azure Policy 從意圖、範圍、觀察、執行、測試到證據與定期複核的治理循環"><figcaption>圖 3｜本文提出的治理流程；不是 Microsoft 規定的唯一實作方式。</figcaption></figure></div>
+</section>
+
+<section><h2>05｜成本、可用性與限制</h2>
+<p>Microsoft 的 Azure Policy 定價頁目前說明，對 Azure 資源使用 Azure Policy 本身不另收費。治理總成本仍包含人員維護、測試、政策即程式碼流程、修復所建立或變更的資源、日誌儲存、監控平台，以及可能搭配的 Defender for Cloud、Microsoft Sentinel 或第三方工具。價格與授權條件可能調整，應於採購與部署時重新核對。<a href="#s10">[10]</a></p>
+<p>管理群組與 Azure Policy 是 Azure 控制面的治理能力，不應被視為工作負載可用性的保證。錯誤的 Deny、Modify 或 DeployIfNotExists 指派可能阻擋部署或產生非預期變更；大量資源的合規評估也需要時間。政策變更應先在非正式或受控範圍測試，保留回復路徑，並確認例外與修復不會破壞服務復原設計。</p>
+<p class="callout"><strong>治理結論：</strong>Landing Zone 的價值不在於管理群組畫得多完整，而在於每項政策都能回答「為何存在、作用在哪裡、誰能修改、哪些例外仍有效，以及用什麼證據證明結果」。</p>
+</section>
+
+<section><h2>上線前檢查清單</h2>
+<ul>
+<li>管理群組依治理需求設計，沒有直接複製部門組織圖或建立不必要的深層階層。</li>
+<li>每個訂用帳戶都有用途、環境、資料敏感度、擁有者與預期父層。</li>
+<li>根層與高層指派維持精簡；已檢查父層、本層與子層的重疊政策及參數。</li>
+<li>政策效果、定義版本、指派版本、範圍、排除與豁免都有變更紀錄。</li>
+<li>豁免包含理由、擁有者、補償控制、核准者、到期日與複核方式；永久排除具有明確邊界依據。</li>
+<li>DeployIfNotExists／Modify 的受控識別只取得修復所需權限，且修復結果已抽樣驗證。</li>
+<li>已測試合法部署與違規部署；合規狀態之外，另測資料存取、分享、加密、網路入口與出口。</li>
+<li>已記錄合規資料查詢時間，沒有把 24 小時週期或未完成評估誤認為即時證據。</li>
+<li>政策、例外與修復紀錄能匯出並納入定期審查；工作負載擁有者知道告警與不合規由誰接手。</li>
+<li>變更前已有測試範圍、回復方式與服務復原驗證，未把參考架構當成唯一法遵答案。</li>
+</ul>
+</section>
+
+<section class="sources"><h2>官方來源與延伸閱讀</h2><p>查閱日期：2026 年 12 月 10 日。以下均為 Microsoft 官方文件與定價頁；功能、限制與價格可能調整，部署前應重新核對。</p><ol>
+<li id="s1"><a href="https://learn.microsoft.com/en-us/azure/governance/management-groups/overview">Organize your resources with management groups</a> — 管理群組階層、繼承與限制。</li>
+<li id="s2"><a href="https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/landing-zone/design-area/resource-org-management-groups">Management groups — Cloud Adoption Framework</a> — Landing Zone 管理群組設計考量與建議。</li>
+<li id="s3"><a href="https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/landing-zone/design-area/resource-org-subscriptions">Subscription considerations and recommendations</a> — 訂用帳戶作為治理、規模與隔離邊界。</li>
+<li id="s4"><a href="https://learn.microsoft.com/en-us/azure/governance/policy/overview">Overview of Azure Policy</a> — 指派、效果、合規、修復與 RBAC。</li>
+<li id="s5"><a href="https://learn.microsoft.com/en-us/azure/governance/policy/concepts/scope">Understand scope in Azure Policy</a> — 納入、排除與豁免的差異。</li>
+<li id="s6"><a href="https://learn.microsoft.com/en-us/azure/governance/policy/concepts/assignment-structure">Details of the policy assignment structure</a> — notScopes、資源選擇器、enforcement mode、受控識別與訊息。</li>
+<li id="s7"><a href="https://learn.microsoft.com/en-us/azure/governance/policy/concepts/compliance-states">Azure Policy compliance states</a> — Compliant、Non-compliant、Exempt、Unknown 等狀態。</li>
+<li id="s8"><a href="https://learn.microsoft.com/en-us/azure/governance/policy/how-to/get-compliance-data">Get policy compliance data</a> — 評估觸發、週期與合規資料取得方式。</li>
+<li id="s9"><a href="https://learn.microsoft.com/en-us/azure/governance/policy/concepts/effect-basics">Azure Policy definitions effect basics</a> — Audit、Deny、Modify、DeployIfNotExists 等效果差異。</li>
+<li id="s10"><a href="https://azure.microsoft.com/en-us/pricing/details/azure-policy/">Azure Policy pricing</a> — Azure 資源使用 Azure Policy 的官方定價說明。</li>
+</ol></section>
+<nav class="adjacent" aria-label="系列文章導覽"><a rel="prev" href="2026-12-09-fabric-landing-zone-security-boundaries.html">上一篇：Fabric 與 Landing Zone 資安邊界</a><a href="../">完整系列索引</a><span class="disabled">下一篇：尚未發布</span></nav>
+</article></main><footer>Dr. William · Microsoft Fabric 與 Azure Landing Zone 資安治理<br><a href="/">回到主站</a> · <a href="../">系列索引</a></footer></body></html>

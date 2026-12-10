@@ -7,6 +7,13 @@
       "family": "foundation",
       "title": "Microsoft Fabric 與 Azure Landing Zone：先分清資料與雲端的資安邊界",
       "path": "posts/2026-12-09-fabric-landing-zone-security-boundaries.html"
+    },
+    {
+      "sequence": 2,
+      "date": "2026-12-10",
+      "family": "landing-zone",
+      "title": "Azure Landing Zone 管理群組與訂用帳戶：Policy 範圍、繼承與例外",
+      "path": "posts/2026-12-10-azure-landing-zone-policy-scope-inheritance.html"
     }
   ]
 }

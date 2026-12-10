@@ -2,12 +2,17 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://www.2gwine.com/azure-fabric-security/</loc>
-    <lastmod>2026-12-09</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>daily</changefreq>
   </url>
   <url>
     <loc>https://www.2gwine.com/azure-fabric-security/posts/2026-12-09-fabric-landing-zone-security-boundaries.html</loc>
     <lastmod>2026-12-09</lastmod>
+    <changefreq>monthly</changefreq>
+  </url>
+  <url>
+    <loc>https://www.2gwine.com/azure-fabric-security/posts/2026-12-10-azure-landing-zone-policy-scope-inheritance.html</loc>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>monthly</changefreq>
   </url>
   <url>
