@@ -14,6 +14,13 @@
       "family": "landing-zone",
       "title": "Azure Landing Zone 管理群組與訂用帳戶：Policy 範圍、繼承與例外",
       "path": "posts/2026-12-10-azure-landing-zone-policy-scope-inheritance.html"
+    },
+    {
+      "sequence": 3,
+      "date": "2026-12-11",
+      "family": "fabric",
+      "title": "Microsoft Fabric 工作區角色與項目分享：最小權限、群組重疊與拒絕測試",
+      "path": "posts/2026-12-11-fabric-workspace-roles-item-sharing.html"
     }
   ]
 }

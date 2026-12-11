@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-Hant"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Microsoft Fabric 工作區角色與項目分享：最小權限、群組重疊與拒絕測試｜Dr. William</title>
+<meta name="description" content="以三張原創圖解說明 Microsoft Fabric 工作區角色、項目分享與 OneLake 資料權限的交互作用，建立群組重疊盤點、最小權限與拒絕測試流程。">
+<meta name="author" content="Dr. William"><meta name="robots" content="index,follow">
+<link rel="canonical" href="https://www.2gwine.com/azure-fabric-security/posts/2026-12-11-fabric-workspace-roles-item-sharing.html">
+<link rel="stylesheet" href="../assets/series.css">
+<meta property="og:type" content="article"><meta property="og:locale" content="zh_TW">
+<meta property="og:title" content="Microsoft Fabric 工作區角色與項目分享：最小權限、群組重疊與拒絕測試">
+<meta property="og:description" content="存取來源不只一條：從工作區角色、項目分享、群組重疊到 OneLake 路徑，逐一驗證有效權限。">
+<meta property="og:url" content="https://www.2gwine.com/azure-fabric-security/posts/2026-12-11-fabric-workspace-roles-item-sharing.html">
+<meta property="og:image" content="https://www.2gwine.com/azure-fabric-security/assets/fabric-access-paths.svg">
+<meta name="twitter:card" content="summary"><meta name="twitter:title" content="Fabric 工作區角色、分享與拒絕測試"><meta name="twitter:description" content="用可查驗流程管理 Fabric 的有效權限，而不是只看單一角色名稱。">
+<meta property="article:published_time" content="2026-12-11T21:36:00+08:00"><meta property="article:modified_time" content="2026-12-11T21:36:00+08:00">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Microsoft Fabric 工作區角色與項目分享：最小權限、群組重疊與拒絕測試","description":"說明 Microsoft Fabric 工作區角色、項目分享與 OneLake 資料權限的交互作用，建立最小權限及拒絕測試流程。","inLanguage":"zh-Hant","datePublished":"2026-12-11T21:36:00+08:00","dateModified":"2026-12-11T21:36:00+08:00","author":{"@type":"Person","name":"Dr. William","url":"https://www.2gwine.com/"},"mainEntityOfPage":"https://www.2gwine.com/azure-fabric-security/posts/2026-12-11-fabric-workspace-roles-item-sharing.html","image":"https://www.2gwine.com/azure-fabric-security/assets/fabric-access-paths.svg","isPartOf":{"@type":"CreativeWorkSeries","name":"Microsoft Fabric 與 Azure Landing Zone 資安治理"}}</script>
+</head><body><a class="skip" href="#content">跳至正文</a>
+<header><nav aria-label="主要導覽"><a href="/">Dr. William</a><a href="../">系列首頁</a><a href="/aws-basics/">AWS 歷史文章</a></nav></header>
+<main id="content"><article>
+<p class="eyebrow">MICROSOFT FABRIC · SECURITY / 03</p>
+<h1>Microsoft Fabric 工作區角色與項目分享：最小權限、群組重疊與拒絕測試</h1>
+<p class="lead">看到 Viewer，不代表已掌握全部資料路徑；移除直接分享，也不代表使用者已經失去所有有效權限。</p>
+<p class="meta">Dr. William · <time datetime="2026-12-11">2026 年 12 月 11 日</time> · Fabric／存取治理</p>
+<div class="callout"><strong>本文邊界：</strong>焦點是 Microsoft Fabric 的工作區角色、項目層權限、分享與 OneLake 資料存取。Azure RBAC、管理群組與 Azure Policy 不會自動決定 Fabric 工作區內的資料權限；不同 Fabric 項目與工作負載仍可能有各自的資料層控制。</div>
+
+<section><h2>01｜技術定位：有效權限是多條授權路徑的聯集</h2>
+<p>Fabric 工作區提供 Admin、Member、Contributor、Viewer 四種角色。Admin、Member 與 Contributor 可建立及修改工作區內容，但在分享、權限管理與工作區管理能力上仍有差異；Viewer 可檢視及互動工作區中的內容，不能直接假定它等同「只能看某一份報表」。工作區角色可指派給個人、群組、服務主體或受控識別，實際支援仍依角色與功能而異。<a href="#s1">[1]</a></p>
+<p>工作區角色只是其中一條授權路徑。項目可被直接分享，分享者也可能授予 Reshare、Build 或 Read all SQL endpoint data 等附加權限；此外，OneLake 資料存取角色可對特定資料夾或資料列提供更細緻的讀取範圍，但截至本文查閱日仍標示為預覽。有效權限因此要以「所有群組、直接分享、項目權限與資料路徑的聯集」判定，不能只看一個畫面。<a href="#s2">[2]</a><a href="#s3">[3]</a><a href="#s4">[4]</a></p>
+<div class="diagram"><div><h3>四條常見存取路徑</h3><ul><li><strong>工作區角色：</strong>決定工作區內容的廣泛操作範圍。</li><li><strong>項目直接分享：</strong>可針對報表、語意模型、Lakehouse 等項目授權。</li><li><strong>群組成員資格：</strong>同一人可能從多個群組取得不同角色，權限會疊加。</li><li><strong>資料層路徑：</strong>SQL、語意模型、OneLake 或工作負載特有控制要分開驗證。</li></ul><p><strong>治理結論：</strong>角色名稱是輸入，不是驗收結果；有效權限與實際可讀資料才是結果。</p></div><figure><img src="../assets/fabric-access-paths.svg" width="760" height="620" alt="原創圖解：Microsoft Entra 群組、Fabric 工作區角色、項目分享與 OneLake 資料角色共同形成有效存取路徑"><figcaption>圖 1｜每條箭頭都要有擁有者、理由與可重複的驗證方式。</figcaption></figure></div>
+</section>
+
+<section><h2>02｜示意案例：報表讀者因群組重疊取得 Contributor</h2>
+<p>假設營運團隊只需查看銷售報表，管理者把「Sales-Readers」群組加入 Viewer；但其中一名主管同時屬於歷史專案群組「Data-Pilot」，而該群組仍保有 Contributor。這是<strong>示意情境</strong>，不是實際客戶案例。</p>
+<p>只檢查 Sales-Readers 會得到錯誤結論。官方文件指出，使用者若被加入多個工作區群組，會取得各角色所提供的最高權限；直接分享、App 與其他項目權限也可能再增加可用能力。修正方式不是只移除一個直接分享，而是建立完整的主體—群組—角色—項目—資料路徑關聯，再用測試身分驗證。<a href="#s1">[1]</a><a href="#s2">[2]</a></p>
+<div class="diagram"><div><h3>拒絕測試比「看起來正確」更有證據力</h3><ol><li>建立只屬於預期讀者群組的測試身分。</li><li>驗證它能開啟指定報表，不能編輯工作區內容。</li><li>嘗試存取未核准的語意模型、SQL endpoint、Lakehouse 與 OneLake 路徑。</li><li>移除角色或分享後，重新登入並等待權限傳播，再重做相同測試。</li><li>保存主體、時間、操作、預期結果、實際結果與證據。</li></ol></div><figure><img src="../assets/fabric-negative-access-test.svg" width="760" height="620" alt="原創流程圖：從群組重疊盤點、允許測試、拒絕測試到移除權限後重驗 Microsoft Fabric 存取"><figcaption>圖 2｜正向測試證明工作可完成；拒絕測試證明邊界真的存在。</figcaption></figure></div>
+<p>這套方法適合多人、多群組、多工作區或含敏感資料的環境。不適合用共用帳號代替個人與工作負載身分，也不適合只以瀏覽器畫面確認報表可見，就宣稱所有底層資料路徑都已受到相同限制。</p>
+</section>
+
+<section><h2>03｜分享不是一次性動作，而是一段存取生命週期</h2>
+<h3>Entra 身分與最小權限</h3>
+<p>日常讀者不應取得 Admin、Member 或 Contributor，只因這些角色比較方便。管理工作區、建立內容、分享項目、設定資料存取與執行服務的身分應分開；群組比大量個人指派容易治理，但必須建立群組擁有者、加入條件、定期複核與離職移除流程。服務主體或受控識別也應只授予實際工作所需範圍。</p>
+<h3>資料存取與分享</h3>
+<p>分享項目時，應逐項判斷是否需要 Reshare、Build 或額外資料讀取權限。允許 Reshare 會形成後續分享鏈；官方文件也提醒，管理權限畫面只列出直接指派，使用者可能仍透過工作區角色或 App 取得權限。移除項目存取後，既有電子郵件訂閱可能不會自動移除，因此撤權流程要另外處理訂閱與衍生分享。<a href="#s3">[3]</a></p>
+<h3>網路入口與出口</h3>
+<p>工作區角色與項目分享是授權控制，不是網路邊界。即使啟用私人入口或封鎖部分公網存取，也不能推定來源系統出口、資料閘道、快捷方式或外部資料來源連線已安全；每條實際資料流仍須核對身分、網路、加密與資料目的地。</p>
+<h3>加密、稽核與復原</h3>
+<p>Fabric 提供平台層加密與多項安全能力，但客戶仍需管理可配置的存取、分享與資料治理。Fabric 活動可在 Microsoft Purview 稽核中追蹤，管理員也可使用活動記錄；官方文件說明使用活動記錄 API 需要 Fabric 管理員角色，資料通常在 30 分鐘內可用，最長可能延遲 60 分鐘，且活動記錄保留 28 天。這些時效與保留期要納入證據擷取設計。<a href="#s5">[5]</a><a href="#s6">[6]</a></p>
+</section>
+
+<section><h2>04｜運作流程：從授權申請到撤權證據</h2>
+<div class="diagram"><div><ol><li><strong>定義工作：</strong>記錄使用者要完成的任務、資料範圍、環境與期限。</li><li><strong>選擇最小路徑：</strong>先判斷是否只需 App 或單一項目，再考慮 Viewer；不要預設加入整個工作區。</li><li><strong>展開群組：</strong>盤點直接與巢狀群組、既有工作區角色、項目分享及 Reshare 來源。</li><li><strong>分離資料權限：</strong>逐一核對語意模型、SQL、Lakehouse、Warehouse、OneLake 及工作負載特有控制。</li><li><strong>執行正反測試：</strong>核准操作能成功，未核准的編輯、分享與資料讀取必須失敗。</li><li><strong>監測與複核：</strong>保存活動證據，定期檢查高權限、閒置分享、外部收件者與例外。</li><li><strong>撤權重驗：</strong>移除所有授權路徑、訂閱與衍生分享，重新登入後確認拒絕結果。</li></ol></div><figure><img src="../assets/fabric-access-lifecycle.svg" width="760" height="620" alt="原創流程圖：Microsoft Fabric 存取申請、最小權限設計、正反測試、活動監測、定期複核與撤權重驗循環"><figcaption>圖 3｜本文提出的治理流程；不是 Microsoft 規定的唯一實作方式。</figcaption></figure></div>
+</section>
+
+<section><h2>05｜成本、可用性與目前限制</h2>
+<p>工作區角色與基本分享能力本身不是獨立計價項目，但可用功能會受到 Fabric 容量、工作區授權模式與使用者授權影響。官方授權文件指出，建立非 My workspace 的工作區需要 Pro 或 PPU；Free 使用者檢視分享內容時，通常需要內容位於 F64 或更高容量且具 Viewer 角色等條件。實際採購仍應以當期 SKU、區域與官方授權條款為準。<a href="#s7">[7]</a></p>
+<p>OneLake 資料存取角色截至 2026 年 12 月 11 日的官方文件仍標示為預覽；預覽能力不應被當成所有生產情境的固定保證。不同項目對 Read、ReadData、ReadAll、Build 或 SQL／OneLake 路徑的支援也可能不同，部署前要依實際工作負載重新查閱文件並測試。</p>
+<p class="callout"><strong>共同責任：</strong>Microsoft 負責 SaaS 平台與底層服務安全；組織仍負責身分生命週期、群組設計、工作區角色、直接分享、資料分類、網路連線、稽核證據與撤權驗證。Azure Policy 不會自動涵蓋所有 Fabric 資料授權。</p>
+</section>
+
+<section><h2>上線前檢查清單</h2><ul>
+<li>每個工作區、群組與分享項目都有業務擁有者、資料擁有者、用途與複核日期。</li>
+<li>已展開使用者的直接角色、所有群組角色、App 存取與項目分享，沒有只看單一路徑。</li>
+<li>Admin、Member、Contributor 與 Viewer 依工作分離；讀者不因方便而取得內容建立或分享能力。</li>
+<li>Reshare、Build、Read all SQL endpoint data 及其他附加權限均有明確理由。</li>
+<li>已分別測試報表、語意模型、SQL、Lakehouse、Warehouse、OneLake 與實際使用的其他資料路徑。</li>
+<li>正向測試與拒絕測試都已通過；未授權身分不能讀取、編輯、分享或下載受限內容。</li>
+<li>私人入口、來源連線、閘道、出口與公開存取設定已分開驗證，沒有把角色控制誤認為網路控制。</li>
+<li>活動記錄或 Purview 稽核有負責人、擷取頻率、保存位置、查詢權限與告警接手流程。</li>
+<li>撤權程序包含群組、直接分享、App、訂閱與衍生分享；移除後已重新登入並做拒絕測試。</li>
+<li>預覽、SKU、容量、授權與區域限制已記錄，沒有把預覽能力寫成永久承諾。</li>
+</ul></section>
+
+<section class="sources"><h2>官方來源與延伸閱讀</h2><p>查閱日期：2026 年 12 月 11 日。以下均為 Microsoft 官方文件；功能、預覽狀態、授權與限制可能調整，部署前應重新核對。</p><ol>
+<li id="s1"><a href="https://learn.microsoft.com/en-us/fabric/fundamentals/roles-workspaces">Roles in workspaces in Microsoft Fabric</a> — 四種工作區角色、群組重疊與工作區能力。</li>
+<li id="s2"><a href="https://learn.microsoft.com/en-us/fabric/security/permission-model">Microsoft Fabric permissions model</a> — 工作區角色、項目權限與 OneLake 資料角色的權限模型。</li>
+<li id="s3"><a href="https://learn.microsoft.com/en-us/fabric/fundamentals/share-items">Share items and manage permissions in Microsoft Fabric</a> — 分享、Reshare、Build、直接權限與撤權注意事項。</li>
+<li id="s4"><a href="https://learn.microsoft.com/en-us/fabric/onelake/security/get-started-security">Get started with OneLake security</a> — OneLake 資料存取角色與預覽狀態。</li>
+<li id="s5"><a href="https://learn.microsoft.com/en-us/fabric/admin/track-user-activities">Track user activities in Microsoft Fabric</a> — Purview 稽核與 Fabric 活動記錄。</li>
+<li id="s6"><a href="https://learn.microsoft.com/en-us/fabric/security/security-overview">Security in Microsoft Fabric</a> — Fabric 安全能力與共同責任。</li>
+<li id="s7"><a href="https://learn.microsoft.com/en-us/fabric/enterprise/licenses">Microsoft Fabric licenses</a> — 使用者授權、容量、工作區與分享內容的條件。</li>
+</ol></section>
+<nav class="adjacent" aria-label="系列文章導覽"><a rel="prev" href="2026-12-10-azure-landing-zone-policy-scope-inheritance.html">上一篇：Policy 範圍、繼承與例外</a><a href="../">完整系列索引</a><span class="disabled">下一篇：尚未發布</span></nav>
+</article></main><footer>Dr. William · Microsoft Fabric 與 Azure Landing Zone 資安治理<br><a href="/">回到主站</a> · <a href="../">系列索引</a></footer></body></html>
