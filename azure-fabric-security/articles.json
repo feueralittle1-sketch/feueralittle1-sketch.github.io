@@ -21,6 +21,13 @@
       "family": "fabric",
       "title": "Microsoft Fabric 工作區角色與項目分享：最小權限、群組重疊與拒絕測試",
       "path": "posts/2026-12-11-fabric-workspace-roles-item-sharing.html"
+    },
+    {
+      "sequence": 4,
+      "date": "2026-12-12",
+      "family": "landing-zone",
+      "title": "Azure Landing Zone 特權存取治理：RBAC、PIM、緊急存取與定期複核",
+      "path": "posts/2026-12-12-azure-landing-zone-privileged-access-pim.html"
     }
   ]
 }

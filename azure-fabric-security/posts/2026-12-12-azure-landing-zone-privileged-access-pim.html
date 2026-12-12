@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-Hant"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Azure Landing Zone 特權存取治理：RBAC、PIM、緊急存取與定期複核｜Dr. William</title>
+<meta name="description" content="以三張原創圖解說明 Azure Landing Zone 的 Azure RBAC、Microsoft Entra PIM、緊急存取帳戶與存取權複核，建立最小權限、限時啟用及可查驗證據。">
+<meta name="author" content="Dr. William"><meta name="robots" content="index,follow">
+<link rel="canonical" href="https://www.2gwine.com/azure-fabric-security/posts/2026-12-12-azure-landing-zone-privileged-access-pim.html">
+<link rel="stylesheet" href="../assets/series.css">
+<meta property="og:type" content="article"><meta property="og:locale" content="zh_TW">
+<meta property="og:title" content="Azure Landing Zone 特權存取治理：RBAC、PIM、緊急存取與定期複核">
+<meta property="og:description" content="把常駐管理權改造成可申請、限時、可監測、可撤回並定期複核的特權存取生命週期。">
+<meta property="og:url" content="https://www.2gwine.com/azure-fabric-security/posts/2026-12-12-azure-landing-zone-privileged-access-pim.html">
+<meta property="og:image" content="https://www.2gwine.com/azure-fabric-security/assets/privileged-access-layers.svg">
+<meta name="twitter:card" content="summary"><meta name="twitter:title" content="Azure Landing Zone 的 RBAC、PIM 與緊急存取"><meta name="twitter:description" content="用限時啟用、緊急帳戶、存取權複核與稽核證據降低常駐特權風險。">
+<meta property="article:published_time" content="2026-12-12T21:35:36+08:00"><meta property="article:modified_time" content="2026-12-12T21:35:36+08:00">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Azure Landing Zone 特權存取治理：RBAC、PIM、緊急存取與定期複核","description":"說明 Azure Landing Zone 的 Azure RBAC、Microsoft Entra PIM、緊急存取帳戶與存取權複核，建立最小權限及限時啟用證據。","inLanguage":"zh-Hant","datePublished":"2026-12-12T21:35:36+08:00","dateModified":"2026-12-12T21:35:36+08:00","author":{"@type":"Person","name":"Dr. William","url":"https://www.2gwine.com/"},"mainEntityOfPage":"https://www.2gwine.com/azure-fabric-security/posts/2026-12-12-azure-landing-zone-privileged-access-pim.html","image":"https://www.2gwine.com/azure-fabric-security/assets/privileged-access-layers.svg","isPartOf":{"@type":"CreativeWorkSeries","name":"Microsoft Fabric 與 Azure Landing Zone 資安治理"}}</script>
+</head><body><a class="skip" href="#content">跳至正文</a>
+<header><nav aria-label="主要導覽"><a href="/">Dr. William</a><a href="../">系列首頁</a><a href="/aws-basics/">AWS 歷史文章</a></nav></header>
+<main id="content"><article>
+<p class="eyebrow">AZURE LANDING ZONE · SECURITY / 04</p>
+<h1>Azure Landing Zone 特權存取治理：RBAC、PIM、緊急存取與定期複核</h1>
+<p class="lead">最小權限不只是在建立帳號時少給一個角色，而是讓高權限具備明確範圍、啟用條件、有效時間、監測證據與撤回機制。</p>
+<p class="meta">Dr. William · <time datetime="2026-12-12">2026 年 12 月 12 日</time> · Landing Zone／特權存取</p>
+<div class="callout"><strong>本文邊界：</strong>焦點是 Azure Resource Manager 範圍內的 Azure RBAC、Microsoft Entra Privileged Identity Management（PIM）、緊急存取帳戶與存取權複核。這些控制不會自動治理 Microsoft Fabric 工作區角色、OneLake 資料權限、應用程式內部角色或所有資料平面權限；各服務仍須依實際授權模型驗收。</div>
+
+<section><h2>01｜技術定位：把「誰是管理員」拆成四個可查驗問題</h2>
+<p>Azure RBAC 以安全性主體、角色定義與範圍組成角色指派。範圍可以是管理群組、訂用帳戶、資源群組或資源；上層角色會向下生效，因此在根管理群組或高層管理群組指派 Owner、User Access Administrator 等角色，影響面遠大於單一資源。Microsoft 的 RBAC 最佳做法要求只授予完成工作所需權限、限制訂用帳戶擁有者數量、避免過寬範圍，並優先使用群組管理人員權限。<a href="#s1">[1]</a><a href="#s2">[2]</a></p>
+<p>PIM 可把 Azure 資源角色配置為 eligible，由使用者在需要時啟用，而不是長期保持 active。角色設定可要求多重要素驗證、理由、核准、通知與最長啟用時間；但 PIM 不會自動證明角色範圍正確，也不會替代工作內容核對、資料面測試或異常監測。<a href="#s3">[3]</a><a href="#s4">[4]</a></p>
+<div class="diagram"><div><h3>四個問題，四層證據</h3><ul><li><strong>誰：</strong>人員、群組、服務主體或受控識別是否具名且有擁有者。</li><li><strong>能做什麼：</strong>使用內建或自訂角色時，實際 Actions、DataActions 與排除項目為何。</li><li><strong>在哪裡：</strong>角色作用於管理群組、訂用帳戶、資源群組或單一資源。</li><li><strong>多久：</strong>永久 active、限期 active，或 eligible 後按需啟用。</li></ul><p><strong>架構結論：</strong>身分、角色、範圍與時間必須一起複核；只列出管理員姓名仍不足以證明最小權限。</p></div><figure><img src="../assets/privileged-access-layers.svg" width="760" height="620" alt="原創圖解：Azure 特權存取由身分、角色、範圍、時間與證據五層共同約束"><figcaption>圖 1｜每一層都可能放大或縮小有效權限，不能只看角色名稱。</figcaption></figure></div>
+</section>
+
+<section><h2>02｜示意案例：平台工程師只在變更窗口啟用高權限</h2>
+<p>假設平台團隊需要在生產訂用帳戶執行網路與原則變更。這是<strong>示意情境</strong>，不是實際客戶案例。日常工作只需 Reader 與較窄的操作角色；變更窗口才需要較高權限。若直接給予訂用帳戶永久 Owner，帳號遭竊、誤操作或群組成員未及時移除時，風險會持續存在。</p>
+<p>較可查驗的設計是：以群組承接 eligible 角色，限制在必要訂用帳戶或資源群組；啟用時要求強式驗證、工單理由與核准，設定最長時限並通知安全監測人員。完成變更後，驗證角色已失效、資源狀態符合預期、活動紀錄可追溯。PIM 文件同時提醒，角色指派與啟用的行為仍受 Azure RBAC、Microsoft Entra 角色及授權條件影響，部署前必須核對實際角色類型。<a href="#s3">[3]</a><a href="#s4">[4]</a></p>
+<div class="diagram"><div><h3>限時啟用不是按下按鈕就結案</h3><ol><li>申請內容連結工作項目、目標範圍與預計操作。</li><li>驗證啟用者身分、裝置與必要驗證條件。</li><li>由獨立核准者確認範圍、時限與變更窗口。</li><li>啟用後監測角色、控制面操作及高風險事件。</li><li>到期或手動停用後，驗證權限消失並保存結果。</li></ol></div><figure><img src="../assets/pim-activation-evidence-flow.svg" width="760" height="620" alt="原創流程圖：Azure PIM 從申請、驗證、核准、限時啟用、監測到停用與證據封存"><figcaption>圖 2｜啟用紀錄、實際操作與停用驗證必須能串成同一條證據鏈。</figcaption></figure></div>
+<p>這種模式適合多人維運、多訂用帳戶、需要職責分離與可追溯變更的環境。不適合把所有日常工作都塞進最高權限角色，也不適合讓自動化帳號以人員互動式 PIM 流程代替工作負載身分治理；服務主體與受控識別要另外限制範圍、憑證、同盟信任與執行管線。</p>
+</section>
+
+<section><h2>03｜緊急存取、定期複核與共同責任</h2>
+<h3>緊急存取帳戶不是第三個日常管理員</h3>
+<p>Microsoft 建議建立至少兩個僅供緊急使用、雲端原生且永久指派 Global Administrator 的帳戶，避免一般同盟或裝置故障時完全失去租用戶控制。帳戶不應綁定單一員工，驗證方式應與一般管理流程相異，登入與任何設定變更都要觸發高優先告警，並定期演練。緊急帳戶的存在是復原控制，不是繞過日常 PIM、條件式存取與核准流程的捷徑。<a href="#s6">[6]</a></p>
+<h3>存取權複核要檢查「仍然需要」，不只檢查「仍然在職」</h3>
+<p>PIM 可對 Microsoft Entra 角色與 Azure 資源角色建立 access review，讓指定複核者定期確認 active 或 eligible 指派。複核應包含業務用途、最後使用、角色範圍、到期日、群組路徑、例外及撤權結果；自動套用結果前要先確認未回覆、服務帳號與緊急帳戶的處理規則。<a href="#s5">[5]</a></p>
+<h3>資料、網路、加密、分享與復原仍需分開驗證</h3>
+<p>Azure RBAC 與 PIM 控制 Azure 管理面及部分資料面角色，不代表應用程式、資料庫、Key Vault、Storage、Kubernetes、Fabric 或第三方平台內部權限都已正確。網路入口與出口、私有端點、DNS、資料匯出、外部分享、金鑰與秘密、備份及復原權限都要依服務做正向與拒絕測試。Azure Policy 可協助稽核部分角色或設定，但不能被描述成自動涵蓋所有 Fabric 或應用資料權限。</p>
+<h3>稽核證據有保存期限</h3>
+<p>Microsoft Entra 稽核記錄可查閱角色、群組、應用程式與其他目錄變更；內建保留期間依授權層級而異，官方保留文件列出 Free 為 7 天、P1／P2 為 30 天。需要更長保存時，應依官方支援方式匯出到 Azure Monitor、儲存體或其他監測平台，並計入擷取、保存、查詢與告警成本。<a href="#s8">[8]</a><a href="#s9">[9]</a></p>
+</section>
+
+<section><h2>04｜運作流程：從角色設計到撤權證據</h2>
+<div class="diagram"><div><ol><li><strong>盤點高權限：</strong>列出管理群組、訂用帳戶、資源群組、資源及 Microsoft Entra 角色的 active、eligible、直接與群組指派。</li><li><strong>分解工作：</strong>把讀取、部署、權限管理、網路、資安監測與帳務工作拆開，避免預設使用 Owner 或 Global Administrator。</li><li><strong>縮小範圍：</strong>優先採用完成任務所需的最低角色與最低範圍；自訂角色需版本管理與權限審查。</li><li><strong>設定 PIM：</strong>決定啟用驗證、理由、核准、通知、時限、指派到期及高風險角色的額外要求。</li><li><strong>保護緊急路徑：</strong>建立至少兩個緊急存取帳戶、獨立驗證與告警，並設計不依賴同一故障域的保管方式。</li><li><strong>監測與複核：</strong>關聯 PIM、Entra 稽核、Azure Activity Log 與工單；定期複核未使用、過寬、過期與例外指派。</li><li><strong>撤權與演練：</strong>移除不再需要的角色，執行拒絕測試；定期演練緊急登入、告警、恢復及事後封存。</li></ol></div><figure><img src="../assets/emergency-access-review-loop.svg" width="760" height="620" alt="原創治理循環：特權角色設計、PIM 啟用、緊急存取、監測、定期複核、撤權與演練"><figcaption>圖 3｜本文提出的治理循環；不是 Microsoft 規定的唯一實作方式。</figcaption></figure></div>
+</section>
+
+<section><h2>05｜成本、授權、可用性與限制</h2>
+<p>Azure RBAC 是 Azure 平台的授權能力；PIM、存取權複核與相關治理功能則受 Microsoft Entra 授權條件影響。官方授權基礎文件指出，PIM 需要 Microsoft Entra ID P2 或 Microsoft Entra ID Governance 等適用授權；不同功能對管理者、符合資格或受治理使用者的授權要求可能不同，採購時應依當期產品條款與實際人數重新核對。<a href="#s7">[7]</a></p>
+<p>導入成本不只包含授權，也包含角色盤點、群組重整、核准值班、告警處理、稽核匯出、Log Analytics 或儲存費用、定期複核與緊急演練。過度嚴格或無人值班的核准流程可能延誤事件處理；過度寬鬆的長時間啟用則削弱 PIM 價值。高可用設計要同時考慮租用戶、驗證方法、網路、裝置、核准者與監測平台的共同故障。</p>
+<p class="callout"><strong>共同責任：</strong>Microsoft 維護 Entra、Azure RBAC 與 PIM 平台能力；組織仍負責角色模型、範圍、群組成員、授權、驗證方式、核准品質、緊急帳戶保管、日誌保存、撤權與演練。參考架構與 PIM 設定不是法規強制，也不等於所有資料路徑已符合最小權限。</p>
+</section>
+
+<section><h2>上線前檢查清單</h2><ul>
+<li>已列出管理群組、訂用帳戶、資源群組與資源層的高權限角色，包含直接、群組、active 與 eligible 指派。</li>
+<li>Owner、User Access Administrator、Global Administrator 及其他高權限角色都有業務理由、擁有者、範圍與到期日。</li>
+<li>日常工作已改用較窄的內建或自訂角色；自訂角色的 Actions、DataActions、排除項目與版本可查驗。</li>
+<li>PIM 啟用設定包含適當的驗證、理由、核准、通知與最長時限，且已測試正常與拒絕情境。</li>
+<li>至少兩個緊急存取帳戶採雲端原生、非個人化、不同故障域的驗證方式，任何登入或變更都會告警。</li>
+<li>已演練一般驗證、同盟、裝置或核准流程失效時的緊急登入，並驗證事後停用、密碼或憑證輪替及證據封存。</li>
+<li>存取權複核涵蓋 active、eligible、群組路徑、未使用與例外指派；未回覆與自動套用規則已明確定義。</li>
+<li>服務主體、受控識別與自動化管線採獨立工作負載身分控制，沒有共用人員帳號或長期秘密值。</li>
+<li>已分別測試資料存取、分享、加密、網路入口與出口、金鑰、備份及復原權限，沒有把 RBAC 或 PIM 當成完整資料治理。</li>
+<li>Entra 稽核、PIM 與 Azure Activity Log 有保存、匯出、查詢、告警、時鐘同步與事件接手責任。</li>
+<li>Microsoft Entra P2／ID Governance 等授權條件、日誌保存與監測成本已按實際受治理使用者重新核對。</li>
+</ul></section>
+
+<section class="sources"><h2>官方來源與延伸閱讀</h2><p>查閱日期：2026 年 12 月 12 日。以下均為 Microsoft 官方文件；功能、授權、保留期與限制可能調整，部署前應重新核對。</p><ol>
+<li id="s1"><a href="https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/landing-zone/design-area/identity-access-landing-zones">Identity and access management — Azure landing zone design area</a> — Landing Zone 的身分、特權存取與緊急存取設計考量。</li>
+<li id="s2"><a href="https://learn.microsoft.com/en-us/azure/role-based-access-control/best-practices">Best practices for Azure RBAC</a> — 最小權限、範圍、Owner 數量與群組管理建議。</li>
+<li id="s3"><a href="https://learn.microsoft.com/en-us/entra/id-governance/privileged-identity-management/pim-resource-roles-assign-roles">Assign Azure resource roles in Privileged Identity Management</a> — Azure 資源角色的 eligible／active 指派與時限。</li>
+<li id="s4"><a href="https://learn.microsoft.com/en-us/entra/id-governance/privileged-identity-management/pim-resource-roles-configure-role-settings">Configure Azure resource role settings in PIM</a> — 啟用驗證、理由、核准、通知與最長時間設定。</li>
+<li id="s5"><a href="https://learn.microsoft.com/en-us/entra/id-governance/privileged-identity-management/pim-create-roles-and-resource-roles-review">Create an access review of Microsoft Entra roles and Azure resource roles in PIM</a> — 特權角色定期複核與結果套用。</li>
+<li id="s6"><a href="https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/security-emergency-access">Manage emergency access accounts in Microsoft Entra ID</a> — 緊急存取帳戶數量、雲端原生、驗證、監測與演練。</li>
+<li id="s7"><a href="https://learn.microsoft.com/en-us/entra/id-governance/licensing-fundamentals">Microsoft Entra ID Governance licensing fundamentals</a> — PIM、存取權複核與 ID Governance 授權基礎。</li>
+<li id="s8"><a href="https://learn.microsoft.com/en-us/entra/identity/monitoring-health/concept-audit-logs">What are Microsoft Entra audit logs?</a> — 目錄、角色、群組與應用程式變更的稽核資料。</li>
+<li id="s9"><a href="https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-reports-data-retention">Microsoft Entra data retention</a> — 稽核與登入資料的內建保留期間及延伸保存選項。</li>
+</ol></section>
+<nav class="adjacent" aria-label="系列文章導覽"><a rel="prev" href="2026-12-11-fabric-workspace-roles-item-sharing.html">上一篇：Fabric 工作區角色與項目分享</a><a href="../">完整系列索引</a><span class="disabled">下一篇：尚未發布</span></nav>
+</article></main><footer>Dr. William · Microsoft Fabric 與 Azure Landing Zone 資安治理<br><a href="/">回到主站</a> · <a href="../">系列索引</a></footer></body></html>
