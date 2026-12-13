@@ -28,6 +28,13 @@
       "family": "landing-zone",
       "title": "Azure Landing Zone 特權存取治理：RBAC、PIM、緊急存取與定期複核",
       "path": "posts/2026-12-12-azure-landing-zone-privileged-access-pim.html"
+    },
+    {
+      "sequence": 5,
+      "date": "2026-12-13",
+      "family": "fabric",
+      "title": "Microsoft Fabric OneLake Shortcuts：來源權限、委派身分與跨邊界存取",
+      "path": "posts/2026-12-13-fabric-onelake-shortcuts-cross-boundary-access.html"
     }
   ]
 }

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-Hant"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Microsoft Fabric OneLake Shortcuts：來源權限、委派身分與跨邊界存取｜Dr. William</title>
+<meta name="description" content="以三張原創圖解說明 Microsoft Fabric OneLake shortcuts 的來源權限、passthrough 與 delegated 身分、ADLS 連線、trusted workspace access 與跨租用戶風險。">
+<meta name="author" content="Dr. William"><meta name="robots" content="index,follow">
+<link rel="canonical" href="https://www.2gwine.com/azure-fabric-security/posts/2026-12-13-fabric-onelake-shortcuts-cross-boundary-access.html">
+<link rel="stylesheet" href="../assets/series.css">
+<meta property="og:type" content="article"><meta property="og:locale" content="zh_TW">
+<meta property="og:title" content="Microsoft Fabric OneLake Shortcuts：來源權限、委派身分與跨邊界存取">
+<meta property="og:description" content="Shortcut 不是資料複本，也不是安全邊界；必須同時驗證捷徑路徑、目標路徑、連線身分與實際查詢引擎。">
+<meta property="og:url" content="https://www.2gwine.com/azure-fabric-security/posts/2026-12-13-fabric-onelake-shortcuts-cross-boundary-access.html">
+<meta property="og:image" content="https://www.2gwine.com/azure-fabric-security/assets/shortcut-trust-boundaries.svg">
+<meta name="twitter:card" content="summary"><meta name="twitter:title" content="Fabric OneLake Shortcuts 的跨邊界存取治理"><meta name="twitter:description" content="分清 passthrough、delegated、workspace identity 與 ADLS 來源權限，避免把捷徑當成自動安全隔離。">
+<meta property="article:published_time" content="2026-12-13T21:36:00+08:00"><meta property="article:modified_time" content="2026-12-13T21:36:00+08:00">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Microsoft Fabric OneLake Shortcuts：來源權限、委派身分與跨邊界存取","description":"說明 Microsoft Fabric OneLake shortcuts 的來源權限、委派身分、ADLS 連線與跨邊界存取風險。","inLanguage":"zh-Hant","datePublished":"2026-12-13T21:36:00+08:00","dateModified":"2026-12-13T21:36:00+08:00","author":{"@type":"Person","name":"Dr. William","url":"https://www.2gwine.com/"},"mainEntityOfPage":"https://www.2gwine.com/azure-fabric-security/posts/2026-12-13-fabric-onelake-shortcuts-cross-boundary-access.html","image":"https://www.2gwine.com/azure-fabric-security/assets/shortcut-trust-boundaries.svg","isPartOf":{"@type":"CreativeWorkSeries","name":"Microsoft Fabric 與 Azure Landing Zone 資安治理"}}</script>
+</head><body><a class="skip" href="#content">跳至正文</a>
+<header><nav aria-label="主要導覽"><a href="/">Dr. William</a><a href="../">系列首頁</a><a href="/aws-basics/">AWS 歷史文章</a></nav></header>
+<main id="content"><article>
+<p class="eyebrow">MICROSOFT FABRIC · SECURITY / 05</p>
+<h1>Microsoft Fabric OneLake Shortcuts：來源權限、委派身分與跨邊界存取</h1>
+<p class="lead">Shortcut 讓資料留在原處仍能被 Fabric 使用，但「沒有複製」不等於「沒有跨界」；身分、連線、查詢引擎與來源端控制仍會共同決定實際可見資料。</p>
+<p class="meta">Dr. William · <time datetime="2026-12-13">2026 年 12 月 13 日</time> · Fabric／OneLake 治理</p>
+<div class="callout"><strong>本文邊界：</strong>焦點是 Microsoft Fabric OneLake shortcuts，特別是 OneLake 內部捷徑與 ADLS Gen2 外部捷徑。本文不把 shortcut 視為資料搬移、備份或完整網路隔離；也不假設 Azure Policy、私人入口或工作區角色會自動涵蓋來源系統的所有資料權限。</div>
+
+<section><h2>01｜技術定位：一個捷徑同時跨越四個控制面</h2>
+<p>OneLake shortcut 是指向另一個儲存位置的物件。它可以指向 OneLake 內部項目，也可以指向 ADLS、Amazon S3、Google Cloud Storage 等外部來源；刪除 shortcut 只會刪除捷徑物件，不會刪除目標資料，但若使用者具備目標寫入權限並刪除 shortcut 內的檔案，實際目標檔案仍可能被刪除。<a href="#s1">[1]</a></p>
+<p>建立捷徑需要對 shortcut 所在 Fabric 項目具備 Write 或相應 OneLake ReadWrite 權限，並對目標資料具備 Read。讀寫時，shortcut path 與 target path 會共同約束能力；官方文件描述一般情況採兩側較嚴格的權限。不過查詢引擎與驗證模式會改變實際使用的身分，因此不能只檢查捷徑建立者或工作區角色。<a href="#s2">[2]</a></p>
+<div class="diagram"><div><h3>四個控制面</h3><ul><li><strong>Fabric 項目：</strong>誰能建立、更新、刪除及讀取 shortcut。</li><li><strong>目標資料：</strong>OneLake 或外部來源端實際允許哪些路徑與動作。</li><li><strong>連線身分：</strong>使用者身分直通，或由組織帳號、服務主體、workspace identity、SAS／金鑰委派。</li><li><strong>查詢引擎：</strong>Spark、SQL、Direct Lake 或 API 可能走不同身分與資料路徑。</li></ul><p><strong>架構結論：</strong>捷徑是命名空間與存取路徑，不是單獨成立的安全邊界。</p></div><figure><img src="../assets/shortcut-trust-boundaries.svg" width="760" height="620" alt="原創圖解：OneLake shortcut 跨越 Fabric 項目、連線身分、查詢引擎與來源資料四個信任邊界"><figcaption>圖 1｜同一份資料可被多個引擎使用，每條路徑都要驗證實際身分。</figcaption></figure></div>
+</section>
+
+<section><h2>02｜Passthrough 與 delegated：誰的權限正在讀來源</h2>
+<p>同租用戶 OneLake-to-OneLake shortcut 預設可採 passthrough，把呼叫者身分傳到目標位置；跨租用戶 OneLake shortcut 與外部多雲捷徑則使用 delegated 模式。Delegated 模式以設定好的中介憑證存取來源，例如另一名使用者、服務主體、workspace identity、SAS 或帳戶金鑰，下游使用者不一定需要直接取得來源系統權限。<a href="#s2">[2]</a></p>
+<p>委派可降低大量個別來源授權，但也會把風險集中到連線身分。以 ADLS shortcut 為例，組織帳號、服務主體與 workspace identity 需要適當 Azure RBAC／ACL；SAS 至少要有需要的 Read、List、Execute；帳戶金鑰提供整個儲存體帳戶的完整存取，官方文件明確要求謹慎使用。ADLS shortcut 的所有讀取都會使用建立連線時指定的憑證。<a href="#s3">[3]</a></p>
+<p>查詢引擎還有重要例外：Direct Lake over SQL，或設定為 Delegated identity mode 的 T-SQL 引擎，不會把終端使用者身分傳到 shortcut 目標，而是使用項目擁有者身分存取，再以 OneLake security roles 篩選使用者可見資料。此時直接配置在 target path 給終端使用者的權限不會參與該次來源存取判定。部署時必須以實際使用的引擎與模式做正向、拒絕及撤權測試。<a href="#s1">[1]</a><a href="#s2">[2]</a></p>
+<div class="diagram"><div><h3>身分解析順序</h3><ol><li>辨識 shortcut 類型：同租用戶、跨租用戶或外部來源。</li><li>確認驗證模式：passthrough 或 delegated。</li><li>列出實際連線身分及來源端 RBAC、ACL、SAS／金鑰範圍。</li><li>確認查詢引擎是否傳遞終端使用者，或改用項目擁有者。</li><li>同時驗證 shortcut path、target path 與 OneLake security role。</li></ol></div><figure><img src="../assets/shortcut-identity-resolution.svg" width="760" height="620" alt="原創流程圖：OneLake shortcut 依類型、驗證模式、連線身分與查詢引擎解析實際來源存取權"><figcaption>圖 2｜畫面上的使用者不一定是來源系統看見的安全性主體。</figcaption></figure></div>
+</section>
+
+<section><h2>03｜示意案例：分析團隊透過 workspace identity 讀取防火牆後方 ADLS</h2>
+<p>假設資料平台在 ADLS Gen2 保存銷售明細，Fabric 分析工作區只需要讀取其中一個資料夾。這是<strong>示意情境</strong>，不是實際客戶案例。若以個人組織帳號建立捷徑，員工轉調、停權或權限變更可能使連線失效；若使用帳戶金鑰，權限又可能遠大於單一資料夾需求。</p>
+<p>可評估為工作區建立 workspace identity，將來源權限限制在必要的 storage account／container／folder，並以 ADLS ACL 或合適的 Azure RBAC 組合縮小資料範圍。Workspace identity 已為正式可用功能，但它由 Fabric 管理獨立生命週期，不等同 Azure managed identity；刪除後無法還原，依賴它的捷徑與連線會中斷。只有 workspace Admin 能建立或刪除；Admin、Member、Contributor 可在連線中配置它，而任何可使用此身分的人都可能代表它存取來源，必須嚴格管理。<a href="#s4">[4]</a></p>
+<p>若 ADLS 已啟用防火牆，可評估 trusted workspace access，透過 storage resource instance rule 只允許特定 Fabric workspace。官方文件截至查閱日標示此能力為正式可用，但僅支援已購買的 Fabric F SKU，不支援 Trial；來源端仍需另外配置身分授權。這是入口限制，不代表所有外部資料來源、出口路徑或下游分享都自動受到保護。<a href="#s5">[5]</a></p>
+<div class="diagram"><div><h3>跨邊界生命週期</h3><ul><li><strong>建立：</strong>指派資料擁有者、工作區擁有者、連線擁有者與複核日期。</li><li><strong>授權：</strong>縮小 workspace identity、RBAC、ACL 與 resource instance rule 範圍。</li><li><strong>驗收：</strong>用核准與未核准身分測試 Spark、SQL、Direct Lake 與 API。</li><li><strong>監測：</strong>關聯 Fabric 活動、Purview 稽核、Entra 登入與 Storage 記錄。</li><li><strong>撤除：</strong>先盤點相依項目，再移除 shortcut、連線或 identity，最後重做拒絕測試。</li></ul></div><figure><img src="../assets/shortcut-governance-lifecycle.svg" width="760" height="620" alt="原創治理循環：OneLake shortcut 從來源核准、最小權限、跨引擎測試、監測到撤除重驗"><figcaption>圖 3｜先處理相依性再撤除身分，避免安全修正變成資料服務中斷。</figcaption></figure></div>
+<p>這種設計適合需要讓資料留在來源、避免重複複製，且能治理來源身分與下游查詢路徑的分析環境。不適合把 shortcut 當成備份、資料主權證明或自動遮罩；也不適合在無法盤點擁有者、連線憑證及下游引擎時直接跨租用戶或跨雲開放。</p>
+</section>
+
+<section><h2>04｜運作流程：從來源核准到撤權證據</h2>
+<ol><li><strong>分類來源與邊界：</strong>記錄來源系統、租用戶、區域、資料分類、資料擁有者、允許用途及禁止匯出情境。</li><li><strong>選擇捷徑與驗證模式：</strong>確認是內部、跨租用戶或外部 shortcut；逐項記錄 passthrough／delegated、連線擁有者及憑證型態。</li><li><strong>設計最小權限：</strong>縮小 Fabric Write／Read、OneLake security role、來源 RBAC／ACL、SAS 與網路規則；避免帳戶金鑰與過寬服務主體。</li><li><strong>建立相依清冊：</strong>記錄 Lakehouse、KQL database、語意模型、SQL endpoint、Spark notebook、pipeline、API 與外部消費者。</li><li><strong>跨引擎驗收：</strong>以實際模式測試可讀路徑、不可讀路徑、寫入、刪除、重新分享與身分停用；不能只在 Lakehouse 預覽畫面驗收。</li><li><strong>監測與複核：</strong>Fabric 活動記錄通常在 30 分鐘內可用、最長可能延遲 60 分鐘，活動記錄保留 28 天；需依證據需求安排擷取與延伸保存。<a href="#s6">[6]</a></li><li><strong>撤除重驗：</strong>先確認下游相依，再移除分享、連線、shortcut 或 workspace identity；清除仍有效的 SAS／金鑰，重新登入並驗證未授權存取失敗。</li></ol>
+</section>
+
+<section><h2>05｜成本、可用性與目前限制</h2>
+<p>Shortcuts 可減少資料複製與同步作業，但查詢仍會消耗 Fabric 容量，外部來源也可能產生請求、資料處理與跨區／跨雲輸出成本。Shortcut caching 可降低部分跨雲輸出成本，保留期可設為 1–28 天，但截至查閱日只支援 GCS、S3、S3 compatible 與部分 on-premises gateway shortcuts，不能據此假設 ADLS shortcut 也會使用相同快取。<a href="#s1">[1]</a></p>
+<p>ADLS 跨租用戶捷徑不能使用 organizational account 或 workspace identity，需使用 service principal 或 SAS；ADLS shortcuts 也不支援連到使用 Fabric managed private endpoints 的 ADLS Gen2 帳戶。Trusted workspace access 另有 F SKU 與設定前提。Fabric 功能、容量、使用者授權與區域支援可能調整，採購與上線前仍需依當期官方文件核對。<a href="#s3">[3]</a><a href="#s5">[5]</a><a href="#s7">[7]</a></p>
+<p class="callout"><strong>共同責任：</strong>Microsoft 維護 Fabric、OneLake 與平台連線能力；組織仍負責來源端授權、連線身分、密碼與 SAS／金鑰生命週期、工作區角色、OneLake security、網路規則、資料分類、分享、日誌、相依性與撤權驗證。Shortcut 不會自動把來源治理責任轉移給 Fabric。</p>
+</section>
+
+<section><h2>上線前檢查清單</h2><ul>
+<li>每個 shortcut 都有來源資料擁有者、Fabric 項目擁有者、連線擁有者、用途、到期日與複核週期。</li>
+<li>已標示同租用戶、跨租用戶或外部來源，並記錄 passthrough／delegated 模式。</li>
+<li>已確認實際來源存取身分；沒有把終端使用者、項目擁有者與連線身分混為一談。</li>
+<li>Fabric Write／Read、OneLake security、來源 Azure RBAC／ACL、SAS 與網路規則均採最小範圍。</li>
+<li>帳戶金鑰與長效 SAS 已避免或具備保管、輪替、到期、撤銷與使用監測。</li>
+<li>已分別測試 Spark、SQL、Direct Lake、KQL／API 等實際使用路徑，包含 Direct Lake over SQL 與 delegated identity 的身分例外。</li>
+<li>正向、拒絕、寫入、刪除、重新分享與撤權後測試都有預期結果、時間、測試身分及證據。</li>
+<li>Trusted workspace access、私人入口、來源防火牆與出口控制分開驗證，沒有把入口限制描述成全面出口保護。</li>
+<li>Workspace identity 的管理者、可代表身分的人、來源角色與相依項目已盤點；刪除前已完成中斷評估。</li>
+<li>跨租用戶 ADLS 驗證方式、Fabric 容量、F SKU、Trial、區域及工作負載限制已重新核對。</li>
+<li>Fabric、Purview、Entra 與來源 Storage 日誌有擷取、保存、告警、時鐘同步及事件接手責任。</li>
+<li>Shortcut 不是備份；來源刪除、架構變更、損毀與勒索情境已有獨立的復原與演練設計。</li>
+</ul></section>
+
+<section class="sources"><h2>官方來源與延伸閱讀</h2><p>查閱日期：2026 年 12 月 13 日。以下均為 Microsoft 官方文件；功能、授權、區域、預覽狀態與限制可能調整，部署前應重新核對。</p><ol>
+<li id="s1"><a href="https://learn.microsoft.com/en-us/fabric/onelake/onelake-shortcuts">OneLake shortcuts</a> — 捷徑定位、支援引擎、內外部來源、快取、連線與刪除行為。</li>
+<li id="s2"><a href="https://learn.microsoft.com/en-us/fabric/onelake/onelake-shortcut-security">Secure and manage OneLake shortcuts</a> — shortcut／target path 權限、passthrough、delegated 與查詢引擎身分例外。</li>
+<li id="s3"><a href="https://learn.microsoft.com/en-us/fabric/onelake/create-adls-shortcut">Create an Azure Data Lake Storage Gen2 shortcut</a> — ADLS 連線驗證、來源角色、跨租用戶與 managed private endpoint 限制。</li>
+<li id="s4"><a href="https://learn.microsoft.com/en-us/fabric/security/workspace-identity">Workspace identity</a> — 正式可用狀態、生命週期、存取控制、刪除與稽核事件。</li>
+<li id="s5"><a href="https://learn.microsoft.com/en-us/fabric/security/security-trusted-workspace-access">Trusted workspace access in Microsoft Fabric</a> — 防火牆後方 Storage 的 resource instance rule、授權、F SKU 與 Trial 限制。</li>
+<li id="s6"><a href="https://learn.microsoft.com/en-us/fabric/admin/track-user-activities">Track user activities in Microsoft Fabric</a> — Purview 稽核、Fabric activity log、可用延遲與保留期。</li>
+<li id="s7"><a href="https://learn.microsoft.com/en-us/fabric/enterprise/licenses">Understand Microsoft Fabric licenses and capacity</a> — Fabric 容量、使用者授權與功能可用性基礎。</li>
+</ol></section>
+<nav class="adjacent" aria-label="系列文章導覽"><a rel="prev" href="2026-12-12-azure-landing-zone-privileged-access-pim.html">上一篇：RBAC、PIM 與緊急存取</a><a href="../">完整系列索引</a><span class="disabled">下一篇：尚未發布</span></nav>
+</article></main><footer>Dr. William · Microsoft Fabric 與 Azure Landing Zone 資安治理<br><a href="/">回到主站</a> · <a href="../">系列索引</a></footer></body></html>
