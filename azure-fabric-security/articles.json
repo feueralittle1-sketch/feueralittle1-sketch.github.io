@@ -35,6 +35,13 @@
       "family": "fabric",
       "title": "Microsoft Fabric OneLake Shortcuts：來源權限、委派身分與跨邊界存取",
       "path": "posts/2026-12-13-fabric-onelake-shortcuts-cross-boundary-access.html"
+    },
+    {
+      "sequence": 6,
+      "date": "2026-12-14",
+      "family": "landing-zone",
+      "title": "Azure Landing Zone 網路分段：Hub/Spoke、入口出口、DNS 與 Private Endpoint",
+      "path": "posts/2026-12-14-azure-landing-zone-network-segmentation.html"
     }
   ]
 }

@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-Hant"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Azure Landing Zone 網路分段：Hub/Spoke、入口出口、DNS 與 Private Endpoint｜Dr. William</title>
+<meta name="description" content="以三張原創圖解說明 Azure Landing Zone 的 Hub/Spoke、入口與出口控制、DNS、Private Endpoint、NSG、路由與防火牆驗證。">
+<meta name="author" content="Dr. William"><meta name="robots" content="index,follow">
+<link rel="canonical" href="https://www.2gwine.com/azure-fabric-security/posts/2026-12-14-azure-landing-zone-network-segmentation.html">
+<link rel="stylesheet" href="../assets/series.css">
+<meta property="og:type" content="article"><meta property="og:locale" content="zh_TW">
+<meta property="og:title" content="Azure Landing Zone 網路分段：Hub/Spoke、入口出口、DNS 與 Private Endpoint">
+<meta property="og:description" content="網路分段不是畫出 Hub 與 Spoke 就完成；入口、出口、東西向流量、DNS 與私人端點都需要獨立的路由、過濾與證據。">
+<meta property="og:url" content="https://www.2gwine.com/azure-fabric-security/posts/2026-12-14-azure-landing-zone-network-segmentation.html">
+<meta property="og:image" content="https://www.2gwine.com/azure-fabric-security/assets/network-trust-zones.svg">
+<meta name="twitter:card" content="summary"><meta name="twitter:title" content="Azure Landing Zone 網路分段治理"><meta name="twitter:description" content="從 Hub/Spoke 到 DNS 與 Private Endpoint，建立可查驗的入口、出口與跨區流量控制。">
+<meta property="article:published_time" content="2026-12-14T21:30:55+08:00"><meta property="article:modified_time" content="2026-12-14T21:30:55+08:00">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Azure Landing Zone 網路分段：Hub/Spoke、入口出口、DNS 與 Private Endpoint","description":"說明 Azure Landing Zone 的 Hub/Spoke、入口出口、DNS、Private Endpoint、路由與防火牆治理。","inLanguage":"zh-Hant","datePublished":"2026-12-14T21:30:55+08:00","dateModified":"2026-12-14T21:30:55+08:00","author":{"@type":"Person","name":"Dr. William","url":"https://www.2gwine.com/"},"mainEntityOfPage":"https://www.2gwine.com/azure-fabric-security/posts/2026-12-14-azure-landing-zone-network-segmentation.html","image":"https://www.2gwine.com/azure-fabric-security/assets/network-trust-zones.svg","isPartOf":{"@type":"CreativeWorkSeries","name":"Microsoft Fabric 與 Azure Landing Zone 資安治理"}}</script>
+</head><body><a class="skip" href="#content">跳至正文</a>
+<header><nav aria-label="主要導覽"><a href="/">Dr. William</a><a href="../">系列首頁</a><a href="/aws-basics/">AWS 歷史文章</a></nav></header>
+<main id="content"><article>
+<p class="eyebrow">AZURE LANDING ZONE · SECURITY / 06</p>
+<h1>Azure Landing Zone 網路分段：Hub/Spoke、入口出口、DNS 與 Private Endpoint</h1>
+<p class="lead">有效分段不是把工作負載接到同一個 Hub，而是讓每條資料流都有可說明的來源、目的、路由、過濾、名稱解析、監測與拒絕結果。</p>
+<p class="meta">Dr. William · <time datetime="2026-12-14">2026 年 12 月 14 日</time> · Landing Zone／網路安全</p>
+<div class="callout"><strong>本文邊界：</strong>焦點是 Azure Landing Zone 的網路拓撲與控制證據。Hub/Spoke、Azure Virtual WAN、集中式防火牆與 Private Endpoint 都是可選架構能力，不是所有環境的唯一法定拓撲；網路控制也不會取代 Microsoft Entra、Azure RBAC、應用程式或資料層授權。</div>
+
+<section><h2>01｜技術定位：先定義信任區，再選拓撲</h2>
+<p>Microsoft 的 Landing Zone 網路設計指引要求從混合連線、入口與出口、應用程式傳遞、網路安全、管理方式及 DNS 等需求選擇拓撲。傳統 Hub/Spoke 可讓共用連線、DNS、防火牆與管理服務集中在 Hub，工作負載分散於 Spoke；Azure Virtual WAN 則提供由 Microsoft 管理的虛擬中樞與連線能力。兩者都需要依組織規模、區域、流量、營運模型與既有網路決定，不能把參考架構當成固定答案。<a href="#s1">[1]</a><a href="#s2">[2]</a><a href="#s3">[3]</a></p>
+<p>分段可以使用管理群組與訂用帳戶邊界、獨立虛擬網路與子網、網路安全群組（NSG）、使用者定義路由（UDR）、Azure Firewall、應用程式閘道與 Web Application Firewall（WAF）等控制。NSG 以優先順序規則篩選輸入與輸出流量，預設規則仍允許同一虛擬網路與部分 Azure 基礎流量；因此「已套用 NSG」不代表工作負載已被完整隔離，必須檢查有效規則、服務標籤、應用程式安全性群組與實際路由。<a href="#s4">[4]</a></p>
+<div class="diagram"><div><h3>信任區的設計問題</h3><ul><li><strong>外部入口：</strong>哪些公開服務可被誰以何種協定存取。</li><li><strong>工作負載區：</strong>Online、Corp、資料與管理工作負載是否需要互通。</li><li><strong>共用中樞：</strong>哪些 DNS、Firewall、VPN／ExpressRoute 與監測服務集中提供。</li><li><strong>東西向流量：</strong>Spoke-to-Spoke、跨訂用帳戶與跨區流量是否必須經過檢查點。</li><li><strong>例外：</strong>任何繞過集中設備的路徑是否具備擁有者、期限與證據。</li></ul><p><strong>架構結論：</strong>共用 Hub 是連線設計，不等於共用信任；每個 Spoke 仍需明確允許與拒絕矩陣。</p></div><figure><img src="../assets/network-trust-zones.svg" width="760" height="620" alt="原創圖解：Azure Landing Zone 將外部連線、Connectivity Hub、Online 與 Corp 工作負載分成不同信任區"><figcaption>圖 1｜Hub/Spoke 是建立控制點的方法之一，不是所有工作負載自動互信的理由。</figcaption></figure></div>
+</section>
+
+<section><h2>02｜入口、出口與東西向流量必須分開治理</h2>
+<p>公開入口通常需要決定全球或區域進入點、TLS 終止、WAF、負載平衡、來源限制、DDoS 防護與後端健康檢查。Application Gateway WAF 能在應用程式閘道上檢查 HTTP／HTTPS 請求並使用 OWASP 核心規則集，但仍需管理模式、規則排除、憑證、日誌、後端驗證與應用程式身分授權；它不是所有協定或所有應用弱點的通用防護。<a href="#s5">[5]</a></p>
+<p>出口治理回答的是另一組問題：哪些工作負載可連到哪些 Internet、第三方 SaaS、套件庫、API 或更新端點，使用哪個固定來源 IP，是否經過防火牆或代理，以及如何記錄目的地與拒絕事件。Azure Firewall 提供具狀態的網路與應用程式層過濾、威脅情報及多個 SKU；實作仍須核對規則集合、優先順序、DNS 代理、SNAT、路由、區域與 SKU 能力。<a href="#s9">[9]</a></p>
+<p>Azure 的預設輸出存取不是明確設計的出口方法。官方文件指出，未配置明確輸出方法的虛擬機可能使用預設輸出公用 IP，且此機制不適合生產工作負載；新虛擬網路的預設私有子網行為與既有環境也可能不同。應使用 NAT Gateway、Load Balancer 輸出規則、執行個體層級公用 IP 或防火牆等明確方法，並以實際平台行為驗證。<a href="#s10">[10]</a></p>
+<div class="diagram"><div><h3>可查驗的流量證據</h3><ol><li>建立來源、目的、埠、協定、資料分類與業務擁有者清冊。</li><li>核對 UDR、BGP、系統路由及下一跳是否讓流量經過預期控制點。</li><li>檢查 NSG、Firewall、WAF、NAT 與應用程式層授權是否一致。</li><li>關聯流量、DNS、防火牆、WAF、身分與應用程式日誌。</li><li>執行核准、未核准、繞路、撤權與故障切換測試。</li></ol></div><figure><img src="../assets/ingress-egress-control-flow.svg" width="760" height="620" alt="原創流程圖：Azure 入口、工作負載與出口控制，以及分類、路由、過濾、觀測與測試證據鏈"><figcaption>圖 2｜入口通過不代表出口受控；網路允許也不代表身分與資料權限正確。</figcaption></figure></div>
+</section>
+
+<section><h2>03｜Private Endpoint 與 DNS：私人入口不等於全面私有</h2>
+<p>Azure Private Endpoint 是在虛擬網路中配置私人 IP 的網路介面，用來私下連到支援 Azure Private Link 的服務。它能讓用戶端以私人路徑抵達特定 PaaS 資源，但不會自動停用該服務的公開網路存取，也不會替代服務端身分授權、資料權限或所有輸出控制。服務擁有者仍須依服務能力設定 public network access、防火牆、核准流程與最小資料權限。<a href="#s6">[6]</a></p>
+<p>名稱解析是 Private Endpoint 是否真正被使用的關鍵。Microsoft 為各服務定義對應的 <code>privatelink</code> 私人 DNS 區；虛擬網路連結、A 記錄、自訂 DNS 轉送與混合網路查詢若配置錯誤，用戶端可能解析到公開位址、無法解析或連到錯誤區域。Azure DNS Private Resolver 可在虛擬網路與內部部署之間提供受控的輸入、輸出端點與規則集，但端點子網、規則、區域可用性與費用仍需依當期文件核對。<a href="#s7">[7]</a><a href="#s8">[8]</a></p>
+<div class="diagram"><div><h3>私人連線驗收</h3><ul><li><strong>DNS：</strong>內部與混合用戶端解析到預期私人 IP。</li><li><strong>路由：</strong>封包經過預期 VNet、對等互連與安全設備。</li><li><strong>入口：</strong>Private Endpoint 與公開入口狀態符合政策。</li><li><strong>身分：</strong>未授權使用者即使能連線，仍無法讀取資料。</li><li><strong>出口：</strong>工作負載連往其他 Internet／SaaS 目的地仍由獨立出口策略治理。</li></ul></div><figure><img src="../assets/private-endpoint-dns-resolution.svg" width="760" height="620" alt="原創圖解：工作負載經 DNS 私人解析鏈取得 Private Endpoint 私人 IP，再連至支援 Private Link 的 PaaS"><figcaption>圖 3｜Private Endpoint 保護特定服務入口；公開存取、身分與任意出口仍要分開驗證。</figcaption></figure></div>
+</section>
+
+<section><h2>04｜示意案例：多團隊平台的 Online、Corp 與資料區</h2>
+<p>假設平台團隊管理多個產品訂用帳戶：對外網站位於 Online Spoke，內部 API 位於 Corp Spoke，資料服務透過 Private Endpoint 使用 PaaS。這是<strong>示意情境</strong>，不是實際客戶案例。Connectivity Hub 提供 VPN／ExpressRoute、DNS 與 Azure Firewall；公開 Web 流量先經 WAF，再到 Online 工作負載。</p>
+<p>較可查驗的設計會把資料流拆開：Internet 只能進入核准的 WAF；Online 到 Corp 僅允許必要 API；Corp 到資料服務必須解析為私人 IP 並通過服務身分授權；所有工作負載的 Internet 出口使用明確下一跳與允許規則；管理流量另有受控來源、特權身分與時間限制。任何直接 Spoke 對等互連、第三方網路虛擬設備或繞過防火牆的低延遲路徑，都記錄理由、風險擁有者、監測方法與到期日。</p>
+<p>這種模式適合多訂用帳戶、多團隊、混合連線且需要集中證據的環境。不適合只因圖面整齊就集中所有流量，造成單一故障域、延遲、跨區費用或營運瓶頸；小型、隔離或受管理服務較多的環境，也可能以較簡單拓撲達成相同控制目標。</p>
+</section>
+
+<section><h2>05｜運作流程：從資料流到拒絕測試</h2>
+<ol><li><strong>盤點邊界：</strong>列出區域、租用戶、管理群組、訂用帳戶、VNet、Subnet、PaaS、內部部署與外部合作方。</li><li><strong>分類資料流：</strong>標示入口、出口、東西向、管理、備份、更新與緊急存取；每條流量具備業務與技術擁有者。</li><li><strong>選擇拓撲：</strong>依規模與營運能力比較 Hub/Spoke、Virtual WAN、直接連線或混合模式，記錄延遲、可用性、路由與費用假設。</li><li><strong>配置路由與過濾：</strong>建立 IP 規劃、UDR、BGP、NSG、Firewall、WAF、NAT、Private Endpoint 與公開存取狀態。</li><li><strong>建立 DNS 路徑：</strong>定義 Azure 與內部部署權威區、Private DNS Zone、Resolver／Forwarder、虛擬網路連結與故障處理。</li><li><strong>整合身分與資料控制：</strong>網路可達後仍以 Entra、RBAC、受控識別、金鑰、應用程式角色與資料層權限做最小授權。</li><li><strong>觀測與驗收：</strong>檢查有效路由、NSG、Firewall、WAF、DNS 與應用程式日誌，執行正向、拒絕、撤權、故障與繞路測試。</li><li><strong>持續複核：</strong>對規則、對等互連、私人端點、DNS 記錄、公開 IP、例外與閒置資源設定擁有者、期限與移除證據。</li></ol>
+</section>
+
+<section><h2>06｜成本、可用性與共同責任</h2>
+<p>網路治理成本可能包含 Virtual WAN Hub、Azure Firewall SKU 與處理量、NAT Gateway、Application Gateway／WAF、Private Endpoint、Private Link 資料處理、DNS Private Resolver、Public IP、VPN／ExpressRoute、跨區或跨區域傳輸、Log Analytics 擷取與保存。各服務的區域支援、可用區、輸送量、SLA、計價單位與預覽狀態會調整，上線前應使用部署區域與預估流量重新核對官方產品文件及價格。</p>
+<p>可用性不能只看單一設備的 SLA。應驗證 Hub、Firewall、DNS、VPN／ExpressRoute、區域、路由與監測平台的共同故障，並定義流量是否可故障切換、故障時是否允許降級、誰能執行緊急變更，以及變更後如何恢復最小權限。過度集中可能形成營運瓶頸；過度分散則提高規則不一致、日誌缺口與成本。</p>
+<p class="callout"><strong>共同責任：</strong>Microsoft 維護 Azure 網路與受管理服務的平台能力；組織仍負責拓撲選擇、IP 與 DNS 規劃、路由、NSG／Firewall／WAF 規則、公開入口、出口允許清單、身分與資料權限、日誌保存、例外、復原與測試。Private Endpoint 不會自動保護所有出口，Azure Policy 也不能被描述成自動治理所有 Fabric 或應用資料權限。</p>
+</section>
+
+<section><h2>上線前檢查清單</h2><ul>
+<li>每個 VNet、Subnet、Spoke、Hub、PaaS 與混合連線都有擁有者、用途、資料分類與生命週期。</li>
+<li>已記錄選擇 Hub/Spoke、Virtual WAN 或其他拓撲的需求與限制，沒有把參考架構當成唯一強制方案。</li>
+<li>入口、出口、東西向、管理與復原流量分開建模，每條資料流都有來源、目的、埠、協定與業務理由。</li>
+<li>有效路由、UDR、BGP、下一跳與非對稱路由已驗證；沒有只依網路圖推定封包路徑。</li>
+<li>NSG、Firewall、WAF、NAT 與負載平衡規則採最小允許，規則擁有者、優先順序、到期日與例外可查驗。</li>
+<li>生產工作負載使用明確出口方法；未依賴不可預測的預設輸出存取。</li>
+<li>Private Endpoint 對應正確服務與子資源，公開網路存取狀態、服務端防火牆、身分及資料權限已分別確認。</li>
+<li>Private DNS Zone、VNet link、Resolver／Forwarder 與內部部署轉送規則已測試；核准用戶端解析為預期私人 IP。</li>
+<li>已執行未授權來源、未授權身分、錯誤 DNS、繞過防火牆、撤權、故障切換與緊急變更測試。</li>
+<li>Firewall、NSG、WAF、DNS、Private Endpoint、Entra 與應用程式日誌有擷取、保存、告警、時鐘同步及事件接手責任。</li>
+<li>網路可達不被當成資料授權；Entra、RBAC、工作負載身分、金鑰與資料層權限另有正向與拒絕測試。</li>
+<li>各區域、SKU、可用區、SLA、處理量、Private Link、DNS Resolver、日誌與跨區傳輸成本已依實際部署重新核對。</li>
+</ul></section>
+
+<section class="sources"><h2>官方來源與延伸閱讀</h2><p>查閱日期：2026 年 12 月 14 日。以下均為 Microsoft 官方文件；功能、區域、SKU、預覽狀態、SLA 與價格可能調整，部署前應重新核對。</p><ol>
+<li id="s1"><a href="https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/landing-zone/design-area/network-topology-and-connectivity">Overview of network topology and connectivity for Azure</a> — Landing Zone 的混合連線、入口出口、DNS 與網路安全設計範圍。</li>
+<li id="s2"><a href="https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/azure-best-practices/define-an-azure-network-topology">Define an Azure network topology</a> — 依需求選擇拓撲、分段與共用網路服務。</li>
+<li id="s3"><a href="https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/azure-best-practices/traditional-azure-networking-topology">Traditional Azure networking topology</a> — 傳統 Hub/Spoke、共用服務、路由與 DNS 考量。</li>
+<li id="s4"><a href="https://learn.microsoft.com/en-us/azure/virtual-network/network-security-groups-overview">Azure network security groups overview</a> — NSG 輸入／輸出規則、優先順序、預設規則與有效安全規則。</li>
+<li id="s5"><a href="https://learn.microsoft.com/en-us/azure/web-application-firewall/ag/ag-overview">Azure Web Application Firewall on Azure Application Gateway</a> — WAF、OWASP 規則集、偵測／防止模式與整合能力。</li>
+<li id="s6"><a href="https://learn.microsoft.com/en-us/azure/private-link/private-endpoint-overview">What is a private endpoint?</a> — Private Endpoint 的私人 IP、網路介面、連線與安全考量。</li>
+<li id="s7"><a href="https://learn.microsoft.com/en-us/azure/private-link/private-endpoint-dns">Azure Private Endpoint private DNS zone values</a> — 各服務 Private Link 的 DNS 區與名稱解析設定。</li>
+<li id="s8"><a href="https://learn.microsoft.com/en-us/azure/dns/dns-private-resolver-overview">Azure DNS Private Resolver overview</a> — 混合 DNS 的輸入、輸出端點與轉送規則集。</li>
+<li id="s9"><a href="https://learn.microsoft.com/en-us/azure/firewall/overview">What is Azure Firewall?</a> — Azure Firewall 的具狀態過濾、應用程式規則、威脅情報與 SKU 能力。</li>
+<li id="s10"><a href="https://learn.microsoft.com/en-us/azure/virtual-network/ip-services/default-outbound-access">Default Outbound Access in Azure</a> — 預設輸出存取的限制、私有子網行為與明確輸出方法。</li>
+</ol></section>
+<nav class="adjacent" aria-label="系列文章導覽"><a rel="prev" href="2026-12-13-fabric-onelake-shortcuts-cross-boundary-access.html">上一篇：OneLake Shortcuts 跨邊界存取</a><a href="../">完整系列索引</a><span class="disabled">下一篇：尚未發布</span></nav>
+</article></main><footer>Dr. William · Microsoft Fabric 與 Azure Landing Zone 資安治理<br><a href="/">回到主站</a> · <a href="../">系列索引</a></footer></body></html>
