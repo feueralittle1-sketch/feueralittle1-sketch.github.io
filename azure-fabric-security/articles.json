@@ -42,6 +42,13 @@
       "family": "landing-zone",
       "title": "Azure Landing Zone 網路分段：Hub/Spoke、入口出口、DNS 與 Private Endpoint",
       "path": "posts/2026-12-14-azure-landing-zone-network-segmentation.html"
+    },
+    {
+      "sequence": 7,
+      "date": "2026-12-15",
+      "family": "fabric",
+      "title": "Microsoft Fabric 語意模型、SQL 與 OneLake：RLS 的適用邊界與存取路徑",
+      "path": "posts/2026-12-15-fabric-semantic-model-sql-onelake-rls-boundaries.html"
     }
   ]
 }

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-Hant"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Microsoft Fabric 語意模型、SQL 與 OneLake：RLS 的適用邊界與存取路徑｜Dr. William</title>
+<meta name="description" content="以三張原創圖解釐清 Microsoft Fabric 語意模型、SQL analytics endpoint、Warehouse 與 OneLake 的 RLS 適用範圍、有效身分與繞行風險。">
+<meta name="author" content="Dr. William"><meta name="robots" content="index,follow">
+<link rel="canonical" href="https://www.2gwine.com/azure-fabric-security/posts/2026-12-15-fabric-semantic-model-sql-onelake-rls-boundaries.html">
+<link rel="stylesheet" href="../assets/series.css">
+<meta property="og:type" content="article"><meta property="og:locale" content="zh_TW">
+<meta property="og:title" content="Microsoft Fabric 語意模型、SQL 與 OneLake：RLS 的適用邊界與存取路徑">
+<meta property="og:description" content="RLS 只在被實際查詢的執行路徑生效；先辨識有效身分、計算引擎與旁路，再決定控制應放在哪一層。">
+<meta property="og:url" content="https://www.2gwine.com/azure-fabric-security/posts/2026-12-15-fabric-semantic-model-sql-onelake-rls-boundaries.html">
+<meta property="og:image" content="https://www.2gwine.com/azure-fabric-security/assets/fabric-access-path-control-planes.svg">
+<meta name="twitter:card" content="summary"><meta name="twitter:title" content="Fabric RLS 的適用邊界與存取路徑"><meta name="twitter:description" content="比較語意模型、SQL 與 OneLake 的授權層次，避免把單一路徑的列級安全誤當成全平台隔離。">
+<meta property="article:published_time" content="2026-12-15T21:30:56+08:00"><meta property="article:modified_time" content="2026-12-15T21:30:56+08:00">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Microsoft Fabric 語意模型、SQL 與 OneLake：RLS 的適用邊界與存取路徑","description":"釐清 Microsoft Fabric 語意模型、SQL analytics endpoint、Warehouse 與 OneLake 的 RLS 適用範圍、有效身分與繞行風險。","inLanguage":"zh-Hant","datePublished":"2026-12-15T21:30:56+08:00","dateModified":"2026-12-15T21:30:56+08:00","author":{"@type":"Person","name":"Dr. William","url":"https://www.2gwine.com/"},"mainEntityOfPage":"https://www.2gwine.com/azure-fabric-security/posts/2026-12-15-fabric-semantic-model-sql-onelake-rls-boundaries.html","image":"https://www.2gwine.com/azure-fabric-security/assets/fabric-access-path-control-planes.svg","isPartOf":{"@type":"CreativeWorkSeries","name":"Microsoft Fabric 與 Azure Landing Zone 資安治理"}}</script>
+</head><body><a class="skip" href="#content">跳至正文</a>
+<header><nav aria-label="主要導覽"><a href="/">Dr. William</a><a href="../">系列首頁</a><a href="/aws-basics/">AWS 歷史文章</a></nav></header>
+<main id="content"><article>
+<p class="eyebrow">MICROSOFT FABRIC · SECURITY / 07</p>
+<h1>Microsoft Fabric 語意模型、SQL 與 OneLake：RLS 的適用邊界與存取路徑</h1>
+<p class="lead">RLS 並不是貼在資料上的單一萬用標籤。相同資料若能從 Power BI 語意模型、SQL analytics endpoint、Warehouse、OneLake API 或 Spark 讀取，每條路徑可能使用不同有效身分與不同安全規則。</p>
+<p class="meta">Dr. William · <time datetime="2026-12-15">2026 年 12 月 15 日</time> · Fabric／資料存取治理</p>
+<div class="callout"><strong>本文邊界：</strong>焦點是 Microsoft Fabric 的讀取路徑與列級安全（RLS）。本文不把語意模型 RLS、SQL security policy 或 OneLake security 其中任何一層描述成自動涵蓋所有引擎；也不假設 Azure Policy、私人網路或工作區分享會替代資料層授權。</div>
+
+<section><h2>01｜技術定位：控制平面、資料平面與計算引擎要分開</h2>
+<p>Fabric 的工作區角色與項目權限先決定使用者能否看見、分享、管理或連線到項目；SQL analytics endpoint 與語意模型則能在各自的計算引擎內設定更細的表格、物件或列級規則；OneLake security 再以資料平面角色控制 OneLake 中的資料。這些層次可以組合，但不能互相推定。<a href="#s1">[1]</a><a href="#s4">[4]</a></p>
+<p>語意模型中的 DAX RLS 只約束透過該語意模型或其報表送出的查詢。Microsoft 文件明確指出，工作區 Viewer 會受到語意模型 RLS 約束，即使另有 Build 權限仍然適用；Admin、Member、Contributor 因具備語意模型 Write 權限，則不應被當成受該模型 RLS 隔離的唯讀消費者。<a href="#s2">[2]</a><a href="#s3">[3]</a></p>
+<div class="diagram"><div><h3>同一份資料的四條路</h3><ul><li><strong>語意模型：</strong>DAX RLS／OLS，只在模型查詢範圍內。</li><li><strong>SQL endpoint：</strong>依 user identity 或 delegated identity 模式套用 OneLake 或 SQL 規則。</li><li><strong>Warehouse TDS：</strong>以 SQL GRANT／REVOKE／DENY、RLS、CLS、DDM 控制 SQL 查詢。</li><li><strong>OneLake／Spark：</strong>由 OneLake security、項目權限與引擎支援情況決定資料可見性。</li></ul><p><strong>架構結論：</strong>安全設計的最小單位不是「資料表」，而是「資料表＋入口＋引擎＋有效身分」。</p></div><figure><img src="../assets/fabric-access-path-control-planes.svg" width="760" height="620" alt="原創圖解：同一份 Fabric 資料可經語意模型、SQL analytics endpoint、Warehouse TDS 與 OneLake Spark 等路徑存取，各自對應不同控制平面"><figcaption>圖 1｜每一條可達資料的路徑，都要有對應控制與拒絕測試。</figcaption></figure></div>
+</section>
+
+<section><h2>02｜RLS 在哪裡生效：先看路徑，再看有效身分</h2>
+<p><strong>語意模型 RLS：</strong>適合限制報表消費者透過特定模型看到的資料列。Direct Lake 預設可用 Microsoft Entra SSO，以目前查詢使用者作為有效身分；也可綁定固定身分的 cloud connection。若採固定身分且終端使用者沒有底層 Lakehouse／Warehouse 查詢權限，語意模型可成為受控入口；若仍把底層資料權限直接授予使用者，使用者可能繞過模型，直接從其他引擎查詢。<a href="#s3">[3]</a></p>
+<p><strong>OneLake security RLS：</strong>適合希望同一套資料規則跨支援的 Fabric 計算引擎執行。OneLake security 是 grant 模型，其他角色或權限模型已授予的存取不能用另一個 OneLake role 做 DENY 抵銷；因此群組重疊、工作區高權限與額外 ReadAll 權限都必須一併檢查。不同引擎對 RLS／CLS 的讀取支援仍可能不同，部署前要依實際引擎核對。<a href="#s4">[4]</a><a href="#s5">[5]</a><a href="#s6">[6]</a></p>
+<p><strong>SQL RLS：</strong>Warehouse 與 SQL analytics endpoint 可使用 SQL security policy。Warehouse 的 SQL RLS 在該資料庫 SQL 執行內容中套用，包含 dbo；但具有足夠權限的人仍可改動或移除政策。若資料經 OneLake shortcut 從 Warehouse 被另一條路徑讀取，Warehouse 內的 SQL RLS 不會自動翻譯成 OneLake security，不能據此推定 shortcut 消費者仍只看得到過濾後資料。<a href="#s7">[7]</a><a href="#s8">[8]</a></p>
+<div class="diagram"><div><h3>RLS 適用矩陣</h3><ul><li><strong>報表 → 語意模型：</strong>模型 RLS 適用；Write 權限使用者需另行治理。</li><li><strong>SQL → delegated mode：</strong>SQL RLS 適用；OneLake 使用項目擁有者身分讀取。</li><li><strong>SQL → user identity mode：</strong>資料表由 OneLake security 控制；SQL table GRANT／REVOKE 不主導。</li><li><strong>OneLake／Spark：</strong>語意模型與 Warehouse SQL RLS 不會自動套用。</li><li><strong>Shortcut：</strong>生產端與消費端權限、模式及來源安全規則都要驗證。</li></ul></div><figure><img src="../assets/fabric-rls-enforcement-matrix.svg" width="760" height="620" alt="原創矩陣：比較語意模型 RLS、SQL RLS 與 OneLake RLS 在報表、SQL、OneLake Spark 及 shortcut 路徑的適用範圍"><figcaption>圖 2｜「有 RLS」必須補上在哪個引擎、對哪種身分、是否存在旁路。</figcaption></figure></div>
+</section>
+
+<section><h2>03｜SQL analytics endpoint 的兩種模式不能混著理解</h2>
+<p>在 <strong>user identity mode</strong>，登入者身分會傳到 OneLake，資料表讀取由 OneLake security 的 OLS／CLS／RLS 決定；SQL 仍可對 view、stored procedure 與 function 設定權限，但資料表層的 SQL GRANT／REVOKE 不作為主要授權。切換後，既有 SQL table 權限與 SQL RLS 不能被假定仍然有效。<a href="#s7">[7]</a></p>
+<p>在 <strong>delegated identity mode</strong>，SQL 先依 SQL 權限與 security policy 授權，再由 Lakehouse 或 SQL analytics endpoint 擁有者代表工作負載讀取 OneLake。終端使用者的 OneLake role 不會直接套用於該次資料表查詢。這適合需要 SQL 原生 GRANT／REVOKE、RLS、CLS 或 DDM 的情境，但擁有者身分、SQL 權限與底層資料存取必須一致。<a href="#s7">[7]</a><a href="#s9">[9]</a></p>
+<p>切換模式不是無中斷的標籤變更。官方文件指出，模式切換會讓同一工作區內的 SQL analytics endpoints 暫時不可用並取消執行中或排隊查詢；現有 SQL roles 可能被刪除，inline metadata objects 也可能受影響。OneLake security 同步通常很快，但文件列出最長可到數分鐘的同步窗口。變更需要維護時段、回復方案與切換後拒絕測試。<a href="#s7">[7]</a></p>
+</section>
+
+<section><h2>04｜示意案例：區域經理報表與資料工程旁路</h2>
+<p>假設銷售 Lakehouse 保存全區明細，Power BI 語意模型以動態 RLS 讓各區經理只看自己的區域。這是<strong>示意情境</strong>，不是實際客戶案例。若經理只取得報表與語意模型 Read，底層資料由固定身分讀取，且沒有 Lakehouse、SQL endpoint 或 OneLake 直接權限，模型 RLS 可以作為主要消費邊界。</p>
+<p>若同一位經理又被加入工作區 Contributor，或另獲得 Lakehouse ReadAll、SQL table SELECT、Notebook 執行權限，便出現模型外存取路徑。此時報表畫面仍會正確過濾，但資料可能從 SQL、Spark 或 OneLake 被直接讀出。修正方法不是再增加一個模型角色，而是縮小工作區角色、移除不必要底層權限，或把資料規則移到能涵蓋目標引擎的 OneLake security／SQL 層，並對每條保留路徑做負向測試。</p>
+<p>這種分層方法適合多種消費工具共用同一份資料、同時需要集中資料規則與少量受控模型例外的環境。不適合無法盤點底層權限、固定身分、項目擁有者與 shortcut 相依性的環境；也不適合僅憑「報表看起來有過濾」就宣告資料平台已完成列級隔離。</p>
+<div class="diagram"><div><h3>負向測試流程</h3><ol><li>列出角色：Viewer、Build、Contributor、SQL 使用者、Notebook 執行者與固定身分。</li><li>逐一路徑查詢同一敏感記錄，記錄應允許與應拒絕結果。</li><li>增加、移除群組或切換模式後，等待同步並重新驗證。</li><li>測試 shortcut、匯出、Analyze in Excel、SQL client、Spark 與 API。</li><li>保留查詢時間、使用者、路徑、規則版本與拒絕證據。</li></ol></div><figure><img src="../assets/fabric-negative-access-test-flow.svg" width="760" height="620" alt="原創流程圖：Fabric 資料存取治理從身分盤點、路徑測試、模式變更、旁路驗證到證據保存"><figcaption>圖 3｜正向測試證明功能可用；負向測試才證明邊界存在。</figcaption></figure></div>
+</section>
+
+<section><h2>05｜運作流程：建立可查驗的存取路徑清冊</h2>
+<ol><li><strong>盤點資料與入口：</strong>記錄 Lakehouse、Warehouse、SQL endpoint、語意模型、報表、shortcut、Notebook、API 與外部工具。</li><li><strong>標示有效身分：</strong>逐一路徑確認使用登入者、SSO、固定 cloud connection、workspace identity 或項目擁有者。</li><li><strong>選擇主要控制層：</strong>跨引擎資料規則優先評估 OneLake security；SQL 專用規則使用 SQL；只供受控報表入口的規則可放在語意模型。</li><li><strong>縮小高權限角色：</strong>Admin、Member、Contributor 與 Write 權限不作為一般資料消費角色；管理者使用獨立帳號與時限式特權。</li><li><strong>設計群組：</strong>以 Microsoft Entra 群組管理職務，檢查重疊、巢狀、離職、外部使用者及不支援的群組類型。</li><li><strong>執行路徑測試：</strong>對每種身分測試報表、DAX、SQL、Spark、OneLake、shortcut、匯出與撤權後存取。</li><li><strong>啟用證據：</strong>SQL audit logs 預設不是自動開啟；依風險選擇登入、權限、物件存取與查詢事件，並規劃獨立保存。<a href="#s10">[10]</a></li><li><strong>變更與復原：</strong>切換模式、變更 RLS、重新命名欄位或移轉擁有者前，先備份規則、盤點相依、安排維護窗與回復測試。</li></ol>
+</section>
+
+<section><h2>06｜成本、可用性與共同責任</h2>
+<p>此治理模型的成本不只來自容量。還可能包含 F SKU 或 Power BI 授權、查詢與模型記憶體、DirectQuery fallback、SQL audit 儲存、日誌匯出、測試帳號、維運時間與跨區資料處理。F SKU 依區域與容量大小計費；Power BI Free、Pro、PPU 與 F64 以上容量的檢視條件不同，且授權不會自動授予項目或資料權限。採購前需依實際容量、使用者類型與分享方式核對。<a href="#s11">[11]</a></p>
+<p>可用性也受安全同步與身分相依影響。SQL endpoint 模式切換會造成暫時中斷；OneLake policy 同步、擁有者權限、固定身分停權、語意模型 framing、shortcut 來源與 schema 變更都可能讓查詢失敗。復原設計應包含規則版本、群組與擁有者清冊、模式設定、測試資料、查詢證據及回復順序，而不是只保留資料檔案。</p>
+<p class="callout"><strong>共同責任：</strong>Microsoft 維護 Fabric、OneLake 與受管理計算引擎的平台能力；組織仍負責 Entra 身分、最小權限、工作區與項目角色、有效身分、RLS／CLS／OLS 定義、SQL 權限、分享與匯出、網路入口與出口、加密與金鑰選項、稽核保存、備份復原、例外期限及負向測試。Azure Policy 不會自動涵蓋所有 Fabric 資料權限，私人入口也不會自動阻止所有出口或重新分享。</p>
+</section>
+
+<section><h2>上線前檢查清單</h2><ul>
+<li>每個敏感資料集都有資料擁有者、平台擁有者、控制層、適用引擎與複核日期。</li>
+<li>已畫出語意模型、SQL endpoint、Warehouse、OneLake、Spark、shortcut、API 與匯出等所有入口。</li>
+<li>每條入口都已確認有效身分；沒有把登入者、固定身分、項目擁有者與 workspace identity 混為一談。</li>
+<li>語意模型 RLS 的使用者維持 Viewer／Read 消費模式；Admin、Member、Contributor 與 Write 權限另有管理控制。</li>
+<li>Direct Lake 採 SSO 或固定身分的理由、底層權限與可能旁路已記錄並測試。</li>
+<li>SQL analytics endpoint 的 user identity／delegated identity 模式與主要控制層一致。</li>
+<li>切換 endpoint 模式前已盤點 SQL roles、RLS、functions、views、同步時間、中斷與回復方案。</li>
+<li>OneLake roles 的 grant 聯集、群組重疊、ReadAll、工作區高權限與 shortcut 來源權限已檢查。</li>
+<li>Warehouse SQL RLS 沒有被誤當成 OneLake shortcut 或 Spark 路徑的自動保護。</li>
+<li>已使用真實角色測試核准列、未核准列、空結果、跨區記錄、匯出、撤權、群組移除與重新登入。</li>
+<li>SQL audit、Fabric 活動、Purview、Entra 與資料來源日誌具備時鐘同步、保存、告警與事件接手責任。</li>
+<li>授權、容量、區域、功能狀態、同步限制與費用已依實際租用戶及部署區域重新核對。</li>
+<li>資料復原、規則復原與身分復原均有版本、擁有者、演練及成功判準。</li>
+</ul></section>
+
+<section class="sources"><h2>官方來源與延伸閱讀</h2><p>查閱日期：2026 年 12 月 15 日。以下均為 Microsoft 官方文件；功能、授權、區域、預覽狀態、同步行為與限制可能調整，部署前應重新核對。</p><ol>
+<li id="s1"><a href="https://learn.microsoft.com/en-us/fabric/security/permission-model">Permission model</a> — 工作區、項目、計算引擎與 OneLake 權限層次。</li>
+<li id="s2"><a href="https://learn.microsoft.com/en-us/fabric/security/service-admin-row-level-security">Row-level security (RLS) with Power BI</a> — 語意模型 RLS、角色管理、Viewer 與 Build 的適用行為。</li>
+<li id="s3"><a href="https://learn.microsoft.com/en-us/fabric/fundamentals/direct-lake-security-integration">Integrate Direct Lake security</a> — SSO／固定身分、Direct Lake on SQL／OneLake、RLS／OLS 與權限旁路。</li>
+<li id="s4"><a href="https://learn.microsoft.com/en-us/fabric/onelake/security/get-started-security">Data security in OneLake</a> — 控制平面、資料平面、OneLake security 與稽核架構。</li>
+<li id="s5"><a href="https://learn.microsoft.com/en-us/fabric/onelake/security/table-column-row-security">Table, column, and row-level security in OneLake</a> — OneLake OLS／CLS／RLS 與 grant 模型。</li>
+<li id="s6"><a href="https://learn.microsoft.com/en-us/fabric/onelake/security/read-secured-data">Read data secured with OneLake security</a> — 不同 Fabric 引擎讀取受保護資料的支援差異。</li>
+<li id="s7"><a href="https://learn.microsoft.com/en-us/fabric/onelake/security/sql-analytics-endpoint-onelake-security">OneLake security for SQL analytics endpoints</a> — user identity、delegated identity、模式切換、shortcut 與同步限制。</li>
+<li id="s8"><a href="https://learn.microsoft.com/en-us/fabric/data-warehouse/row-level-security">Row-level security in Fabric Data Warehouse</a> — SQL security policy、所需權限、dbo 行為與側通道風險。</li>
+<li id="s9"><a href="https://learn.microsoft.com/en-us/fabric/data-warehouse/sql-granular-permissions">SQL granular permissions in Microsoft Fabric</a> — Warehouse／SQL endpoint 的細粒度 SQL 權限與連線前提。</li>
+<li id="s10"><a href="https://learn.microsoft.com/en-us/fabric/data-warehouse/sql-audit-logs">SQL audit logs in Fabric Data Warehouse</a> — 稽核事件、預設狀態、權限、儲存與限制。</li>
+<li id="s11"><a href="https://learn.microsoft.com/en-us/fabric/enterprise/licenses">Understand Microsoft Fabric licenses and capacity</a> — F capacity、Free／Pro／PPU 與 Power BI 檢視條件。</li>
+</ol></section>
+<nav class="adjacent" aria-label="系列文章導覽"><a rel="prev" href="2026-12-14-azure-landing-zone-network-segmentation.html">上一篇：Landing Zone 網路分段</a><a href="../">完整系列索引</a><span class="disabled">下一篇：尚未發布</span></nav>
+</article></main><footer>Dr. William · Microsoft Fabric 與 Azure Landing Zone 資安治理<br><a href="/">回到主站</a> · <a href="../">系列索引</a></footer></body></html>
