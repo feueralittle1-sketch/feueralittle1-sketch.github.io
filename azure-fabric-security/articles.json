@@ -49,6 +49,13 @@
       "family": "fabric",
       "title": "Microsoft Fabric 語意模型、SQL 與 OneLake：RLS 的適用邊界與存取路徑",
       "path": "posts/2026-12-15-fabric-semantic-model-sql-onelake-rls-boundaries.html"
+    },
+    {
+      "sequence": 8,
+      "date": "2026-12-16",
+      "family": "landing-zone",
+      "title": "Azure Landing Zone 安全監測：Activity Logs、Resource Logs、Defender for Cloud 與 Sentinel",
+      "path": "posts/2026-12-16-azure-landing-zone-security-monitoring-evidence.html"
     }
   ]
 }

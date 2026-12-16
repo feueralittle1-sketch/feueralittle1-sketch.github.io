@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-Hant"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Azure Landing Zone 安全監測：Activity Logs、Resource Logs、Defender for Cloud 與 Sentinel｜Dr. William</title>
+<meta name="description" content="以三張原創圖解說明 Azure Landing Zone 如何收集 Activity Logs 與 Resource Logs，整合 Defender for Cloud、Microsoft Sentinel、保存、告警與事件證據。">
+<meta name="author" content="Dr. William"><meta name="robots" content="index,follow">
+<link rel="canonical" href="https://www.2gwine.com/azure-fabric-security/posts/2026-12-16-azure-landing-zone-security-monitoring-evidence.html">
+<link rel="stylesheet" href="../assets/series.css">
+<meta property="og:type" content="article"><meta property="og:locale" content="zh_TW">
+<meta property="og:title" content="Azure Landing Zone 安全監測：Activity Logs、Resource Logs、Defender for Cloud 與 Sentinel">
+<meta property="og:description" content="安全監測不是把所有日誌送到同一處；必須定義訊號、路由、保存、告警、權限、成本與事件證據責任。">
+<meta property="og:url" content="https://www.2gwine.com/azure-fabric-security/posts/2026-12-16-azure-landing-zone-security-monitoring-evidence.html">
+<meta property="og:image" content="https://www.2gwine.com/azure-fabric-security/assets/azure-monitoring-evidence-pipeline.svg">
+<meta name="twitter:card" content="summary"><meta name="twitter:title" content="Azure Landing Zone 安全監測與證據鏈"><meta name="twitter:description" content="從 Activity Logs、Resource Logs 到 Defender for Cloud 與 Sentinel，建立可查驗的路由、保存、告警及事件接手。">
+<meta property="article:published_time" content="2026-12-16T21:30:55+08:00"><meta property="article:modified_time" content="2026-12-16T21:30:55+08:00">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Azure Landing Zone 安全監測：Activity Logs、Resource Logs、Defender for Cloud 與 Sentinel","description":"說明 Azure Landing Zone 的 Activity Logs、Resource Logs、Defender for Cloud、Microsoft Sentinel、路由、保存、權限、成本與事件證據。","inLanguage":"zh-Hant","datePublished":"2026-12-16T21:30:55+08:00","dateModified":"2026-12-16T21:30:55+08:00","author":{"@type":"Person","name":"Dr. William","url":"https://www.2gwine.com/"},"mainEntityOfPage":"https://www.2gwine.com/azure-fabric-security/posts/2026-12-16-azure-landing-zone-security-monitoring-evidence.html","image":"https://www.2gwine.com/azure-fabric-security/assets/azure-monitoring-evidence-pipeline.svg","isPartOf":{"@type":"CreativeWorkSeries","name":"Microsoft Fabric 與 Azure Landing Zone 資安治理"}}</script>
+</head><body><a class="skip" href="#content">跳至正文</a>
+<header><nav aria-label="主要導覽"><a href="/">Dr. William</a><a href="../">系列首頁</a><a href="/aws-basics/">AWS 歷史文章</a></nav></header>
+<main id="content"><article>
+<p class="eyebrow">AZURE LANDING ZONE · SECURITY / 08</p>
+<h1>Azure Landing Zone 安全監測：Activity Logs、Resource Logs、Defender for Cloud 與 Sentinel</h1>
+<p class="lead">安全營運的核心不是「有送日誌」，而是每個重要控制與工作負載都有可預期的訊號、路由、保存、告警、權限、接手責任與可重演證據。</p>
+<p class="meta">Dr. William · <time datetime="2026-12-16">2026 年 12 月 16 日</time> · Landing Zone／安全監測</p>
+<div class="callout"><strong>本文邊界：</strong>焦點是 Azure Landing Zone 的平台與工作負載監測設計。Azure Activity Log、Resource Logs、Defender for Cloud 與 Microsoft Sentinel 各處理不同訊號與流程；任何單一服務都不會自動涵蓋所有應用程式、身分、資料、網路或 Microsoft Fabric 權限。監測也不等於預防、備份或法律合規。</div>
+
+<section><h2>01｜技術定位：先把訊號來源與責任分開</h2>
+<p>Azure Activity Log 記錄訂用帳戶資源的控制平面事件，例如建立、修改、刪除資源，以及 Service Health、Policy、Security 與 Autoscale 等類別。它適合回答「誰在何時對哪個 Azure 資源做了什麼控制面操作」，但不會自動包含虛擬機作業系統、應用程式查詢、資料庫資料存取或所有 Microsoft Entra 事件。Activity Log 在 Azure 中預設可查詢 90 天；若需要更長保存、跨訂用帳戶查詢或外部證據，必須透過 diagnostic setting 導出。<a href="#s3">[3]</a></p>
+<p>Resource Logs 由各 Azure 資源發出，內容與分類依服務而異，而且預設不會自動收集。Diagnostic settings 可把平台日誌與計量傳送到 Log Analytics workspace、Storage account、Event Hubs 或支援的合作夥伴目的地；每個資源需要核對支援分類、目的地、權限、區域限制與預期延遲。單純部署工作區，不會讓所有資源自動產生完整日誌。<a href="#s4">[4]</a><a href="#s5">[5]</a></p>
+<div class="diagram"><div><h3>四層監測證據</h3><ul><li><strong>控制面：</strong>Activity Log、Policy、Service Health。</li><li><strong>資源與工作負載：</strong>Resource Logs、Guest OS、應用程式及資料服務稽核。</li><li><strong>安全態勢：</strong>Defender for Cloud 建議、警示與方案涵蓋範圍。</li><li><strong>集中偵測：</strong>Log Analytics／Sentinel 查詢、分析規則、事件與自動化。</li></ul><p><strong>架構結論：</strong>每一層都要保留來源、時間、身分、路由、解析規則與接手者；不能以單一儀表板推定底層證據完整。</p></div><figure><img src="../assets/azure-monitoring-evidence-pipeline.svg" width="760" height="620" alt="原創圖解：Azure 控制面、資源與工作負載訊號經診斷設定送往 Log Analytics、Microsoft Sentinel、儲存與事件處理"><figcaption>圖 1｜先建立訊號清冊，再決定集中、封存、串流與告警路徑。</figcaption></figure></div>
+</section>
+
+<section><h2>02｜路由與保存：集中不是把所有資料無限期複製</h2>
+<p>Landing Zone 可使用中央管理訂用帳戶承載 Log Analytics workspace、Microsoft Sentinel 與自動化，但工作負載團隊仍要負責服務特有的 diagnostic categories、應用程式稽核與訊號品質。管理群組有助於一致套用治理，但 diagnostic settings 通常仍作用於實際資源或支援的範圍；部署政策只能建立設定，不能保證資源真的持續產生日誌、欄位可用或告警具備業務語意。<a href="#s1">[1]</a><a href="#s2">[2]</a></p>
+<p>保存策略應區分即時查詢、事件調查、長期封存與法規證據。Log Analytics 的分析層、基本／輔助日誌、互動式保存、長期保存、搜尋工作與還原都有不同能力及費用；Storage account 適合長期或不可變性需求時，也要管理網路、金鑰、生命週期、讀取權限與復原。Microsoft Sentinel 的成本除資料擷取外，還可能包含資料湖、額外保存、搜尋、Logic Apps、自動化及其他相依服務。<a href="#s11">[11]</a><a href="#s12">[12]</a></p>
+<div class="diagram"><div><h3>保存分層問題</h3><ol><li>哪些訊號需要分鐘級查詢與告警？</li><li>哪些只需事故後搜尋或稽核抽查？</li><li>保存多久由風險、契約或法規決定？</li><li>誰能刪除、改寫、匯出或還原證據？</li><li>成本突增、路由中斷與 schema 變更如何告警？</li></ol></div><figure><img src="../assets/azure-monitoring-retention-tiers.svg" width="760" height="620" alt="原創圖解：Azure 安全日誌依即時分析、調查保存、長期封存與事件匯出分層，並標示權限與成本控制"><figcaption>圖 2｜保存期限不是單一數字；可查詢性、不可變性、成本與復原時間要一起設計。</figcaption></figure></div>
+</section>
+
+<section><h2>03｜Defender for Cloud 與 Sentinel：態勢、偵測、事件處理不可混用</h2>
+<p>Microsoft Defender for Cloud 提供雲端安全態勢管理與工作負載保護能力。免費基礎能力與各 Defender 付費方案涵蓋內容不同，支援的資源、區域、代理程式、資料連接、建議與警示也會調整；啟用前需要逐項確認方案、保護範圍、資料流與計價。其建議與 Secure Score 可協助排序改善工作，但不能取代風險接受、資產擁有者或實際修復驗證。<a href="#s9">[9]</a></p>
+<p>Defender for Cloud 的警示、建議與法規符合性資料可以持續匯出到 Log Analytics workspace 或 Event Hubs，供跨訂用帳戶分析與後續處理；匯出目的地、Automation Contributor 權限、政策部署及資料類型都要查驗。若匯出規則失效或目的地拒絕寫入，入口儀表板仍可能讓團隊誤以為中央證據完整。<a href="#s10">[10]</a></p>
+<p>Microsoft Sentinel 建立在 Log Analytics 與相關資料來源之上，用於資料連接、分析規則、警示關聯、事件調查、威脅搜尋及自動化。它不會自行補回未收集的 Resource Logs，也不保證每個連接器、資料表或分析內容都已啟用。Sentinel Reader、Responder、Contributor、Playbook Operator 與 Logic App 相關角色應依職責分離；能關閉事件、修改分析規則或執行 playbook 的權限不應預設給所有查詢者。<a href="#s13">[13]</a></p>
+<div class="diagram"><div><h3>從訊號到事件的責任鏈</h3><ul><li><strong>平台團隊：</strong>路由、工作區、保留、RBAC、成本與健康監測。</li><li><strong>工作負載團隊：</strong>服務日誌、應用語意、資產與修復。</li><li><strong>資安營運：</strong>偵測內容、分級、調查、處置與證據。</li><li><strong>治理／稽核：</strong>保存規則、例外、抽查及獨立驗證。</li></ul></div><figure><img src="../assets/azure-security-incident-evidence-flow.svg" width="760" height="620" alt="原創流程圖：Azure 安全訊號從收集、正規化、分析、事件分級、處置到證據保存與回饋改善"><figcaption>圖 3｜告警只是起點；事件關閉必須連回資產、身分、處置、復原與改善證據。</figcaption></figure></div>
+</section>
+
+<section><h2>04｜示意案例：中央 SOC 與多訂用帳戶產品團隊</h2>
+<p>假設組織有平台訂用帳戶、身分與連線訂用帳戶，以及多個產品 Landing Zone。這是<strong>示意情境</strong>，不是實際客戶案例。中央 SOC 使用管理訂用帳戶中的 Log Analytics workspace 與 Microsoft Sentinel；Activity Logs、Defender for Cloud 警示及高風險 Resource Logs 集中分析，長期稽核副本另送受控 Storage account。</p>
+<p>產品團隊仍負責 Web App、Key Vault、SQL、Firewall、Kubernetes 與自建應用程式的實際 diagnostic categories、應用稽核與事件修復。平台團隊使用政策協助部署 diagnostic settings，但同時建立每日覆蓋率檢查：比較應納管資源清冊、最近收到的資料表、預期事件量與路由錯誤。SOC 對高風險資產建立分析規則與 action group，事件需記錄擁有者、嚴重度、查詢、時間線、處置、復原與關閉理由。</p>
+<p>此模式適合多訂用帳戶、跨團隊且需要中央偵測與證據保存的環境。不適合把所有低價值遙測無差別送入高成本分析層，也不適合中央團隊不了解工作負載語意卻單方面關閉事件。小型環境可以採較少工作區與較簡單流程，但仍要保留訊號缺口、存取權、保存與接手責任。</p>
+</section>
+
+<section><h2>05｜運作流程：建立可驗證的安全監測控制面</h2>
+<ol><li><strong>盤點資產與責任：</strong>列出管理群組、訂用帳戶、資源、資料分類、環境、業務擁有者、平台擁有者與事件聯絡人。</li><li><strong>建立訊號清冊：</strong>逐資源記錄 Activity Log、Resource Logs、Guest OS、應用、身分、網路、資料庫與 Defender 訊號；標示預期事件與未支援項目。</li><li><strong>設計路由：</strong>依查詢、封存、串流與第三方整合需求選擇 Log Analytics、Storage、Event Hubs 或其他目的地；分開生產與測試權限。</li><li><strong>設定最小權限：</strong>使用 Azure RBAC 分離讀取日誌、修改 diagnostic settings、管理 Sentinel、關閉事件、執行 playbook 與刪除保存資料的權限。<a href="#s6">[6]</a></li><li><strong>建立偵測與通知：</strong>針對明確風險建立 Azure Monitor alerts、Sentinel analytics rules 與 action groups；通知端點、重試、抑制、維護窗與升級路徑都要測試。<a href="#s7">[7]</a><a href="#s8">[8]</a></li><li><strong>監測監測系統：</strong>檢查 diagnostic settings 漂移、資料表最後到達時間、事件量異常、連接器健康、查詢失敗、封存寫入、成本預算與代理程式狀態。</li><li><strong>執行演練：</strong>模擬未授權資源變更、Key Vault 存取、網路拒絕、惡意程序與資料外傳；確認訊號、告警、事件、通知、處置及證據均可追溯。</li><li><strong>回饋治理：</strong>每次事件與誤報都更新訊號清冊、分析規則、權限、保存、runbook、資產標籤與風險例外。</li></ol>
+</section>
+
+<section><h2>06｜成本、可用性與共同責任</h2>
+<p>安全監測成本可能包含 Log Analytics／Azure Monitor Logs 資料擷取、保存、搜尋與還原，Microsoft Sentinel 分析或資料湖層、Defender for Cloud 方案、Storage 容量與交易、Event Hubs、Logic Apps、Automation、通知、跨區傳輸、代理程式及維運人力。資料量會受 diagnostic categories、debug 等級、重複路由、保留期限與攻擊事件影響；上線前應以實際區域、資源數、每日 GB、查詢頻率與法規期限重新估算。</p>
+<p>可用性需要涵蓋訊號來源、代理程式、Azure Resource Manager、diagnostic settings、網路、工作區、連接器、分析規則、通知與事件處理平台。即使目的地服務可用，來源未產生日誌、schema 改變、權限遭撤除或路由延遲仍會形成盲區。跨區或長期封存是否必要，應依工作負載 RTO／RPO、事故調查期限與區域故障假設決定，不能把服務 SLA 當成證據必然完整或所有刪除皆可復原的承諾。</p>
+<p class="callout"><strong>共同責任：</strong>Microsoft 維護 Azure Monitor、Defender for Cloud、Microsoft Sentinel 與受管理平台的服務能力；組織仍負責 Entra 身分與最小權限、資產清冊、日誌分類、diagnostic settings、網路入口與出口、資料存取與分享、加密與金鑰選項、偵測規則、成本、保存、事件接手、備份復原及演練。Azure Policy 可協助部署部分設定，但不會自動保證所有工作負載與 Fabric 資料權限已被監測。</p>
+</section>
+
+<section><h2>上線前檢查清單</h2><ul>
+<li>每個訂用帳戶、資源與資料來源都有業務、平台、安全營運及事件修復擁有者。</li>
+<li>Activity Log、Resource Logs、Guest OS、應用、Entra、網路、資料與 Defender 訊號的範圍已分開記錄。</li>
+<li>已確認各資源 diagnostic categories 與支援目的地；沒有因為建立 Log Analytics workspace 就推定日誌已收集。</li>
+<li>需要超過 90 天的 Activity Log 已導出，保存層、刪除權、不可變性與復原程序符合實際需求。</li>
+<li>中央政策部署後仍以資源清冊、最後資料時間、預期事件與拒絕測試驗證覆蓋率。</li>
+<li>讀取日誌、修改設定、管理 Sentinel、關閉事件、執行 playbook、匯出與刪除資料的角色已分離。</li>
+<li>Defender for Cloud 方案、涵蓋資源、代理程式／連接方式、建議、警示與持續匯出均逐項核對。</li>
+<li>Sentinel 的資料連接器、分析規則、查詢、事件、工作簿與自動化有擁有者、版本及測試紀錄。</li>
+<li>Action groups 的通知對象、Webhook／Logic App 身分、重試、維護窗、升級與失效告警已實測。</li>
+<li>日誌缺口、schema 變更、資料量突降或暴增、路由錯誤、封存失敗與預算異常都有獨立監測。</li>
+<li>已執行偵測、誤報、漏報、撤權、斷路、區域故障、事件升級、證據匯出及復原演練。</li>
+<li>成本估算包含擷取、保存、搜尋、Sentinel、Defender、Storage、Event Hubs、自動化與跨區傳輸。</li>
+<li>監測控制沒有被誤當成預防、資料授權、備份或合規證明；例外具備擁有者、理由與到期日。</li>
+</ul></section>
+
+<section class="sources"><h2>官方來源與延伸閱讀</h2><p>查閱日期：2026 年 12 月 16 日。以下均為 Microsoft 官方文件；功能、入口介面、資料表、角色、方案、區域、預覽狀態、SLA 與價格可能調整，部署前應重新核對。</p><ol>
+<li id="s1"><a href="https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/landing-zone/design-area/management-platform">Inventory and visibility considerations</a> — Landing Zone 的資產清冊、可見性、集中記錄與營運責任。</li>
+<li id="s2"><a href="https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/platform/monitoring">Azure platform monitoring</a> — 平台、工作負載與應用程式監測，以及集中管理的責任邊界。</li>
+<li id="s3"><a href="https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log">Activity Log in Azure Monitor</a> — 控制平面事件、類別、90 天預設保存與導出方式。</li>
+<li id="s4"><a href="https://learn.microsoft.com/en-us/azure/azure-monitor/data-collection/diagnostic-settings">Diagnostic settings in Azure Monitor</a> — 日誌與計量的目的地、建立方式、限制及權限。</li>
+<li id="s5"><a href="https://learn.microsoft.com/en-us/azure/azure-monitor/logs/resource-logs">Resource logs in Azure Monitor</a> — Resource Logs 的服務特定內容、預設狀態與收集方式。</li>
+<li id="s6"><a href="https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/roles-permissions-security">Roles, permissions, and security in Azure Monitor</a> — Azure Monitor RBAC、資料存取與最小權限考量。</li>
+<li id="s7"><a href="https://learn.microsoft.com/en-us/azure/azure-monitor/alerts/alerts-overview">Azure Monitor alerts overview</a> — 警示規則、狀態與回應流程。</li>
+<li id="s8"><a href="https://learn.microsoft.com/en-us/azure/azure-monitor/alerts/action-groups">Create and manage action groups in Azure Monitor</a> — 通知與自動化動作、測試及管理方式。</li>
+<li id="s9"><a href="https://learn.microsoft.com/en-us/azure/defender-for-cloud/defender-for-cloud-introduction">What is Microsoft Defender for Cloud?</a> — CSPM、工作負載保護、方案與共同責任定位。</li>
+<li id="s10"><a href="https://learn.microsoft.com/en-us/azure/defender-for-cloud/continuous-export">Continuously export Microsoft Defender for Cloud data</a> — 警示、建議與合規資料匯出到 Log Analytics 或 Event Hubs。</li>
+<li id="s11"><a href="https://learn.microsoft.com/en-us/azure/azure-monitor/logs/cost-logs">Azure Monitor Logs cost calculations and options</a> — 資料擷取、保存、搜尋、還原及成本控制。</li>
+<li id="s12"><a href="https://learn.microsoft.com/en-us/azure/sentinel/billing">Plan costs and understand Microsoft Sentinel pricing and billing</a> — Sentinel 分析層、資料湖、保存與其他計費考量。</li>
+<li id="s13"><a href="https://learn.microsoft.com/en-us/azure/sentinel/roles">Roles and permissions in Microsoft Sentinel</a> — Sentinel Reader、Responder、Contributor、playbook 與細部權限。</li>
+</ol></section>
+<nav class="adjacent" aria-label="系列文章導覽"><a rel="prev" href="2026-12-15-fabric-semantic-model-sql-onelake-rls-boundaries.html">上一篇：Fabric RLS 適用邊界</a><a href="../">完整系列索引</a><span class="disabled">下一篇：尚未發布</span></nav>
+</article></main><footer>Dr. William · Microsoft Fabric 與 Azure Landing Zone 資安治理<br><a href="/">回到主站</a> · <a href="../">系列索引</a></footer></body></html>
